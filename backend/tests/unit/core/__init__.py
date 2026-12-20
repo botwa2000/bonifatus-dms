@@ -1,3 +1,0 @@
-"""
-Core component unit tests
-"""

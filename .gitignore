@@ -1,15 +1,18 @@
+node_modules/
+dist/
+test/.tmp/
+src/renderer/vendor/
+*.log
 .env
-__pycache__/
-*.pyc
-drive-service-key.json
-
-# Hetzner setup files with actual credentials (keep local only)
-HETZNER_SETUP_ACTUAL.md
-HETZNER_MIGRATION_GUIDE.md
-DEPLOYMENT_GUIDE.md
-
-# Claude Code temporary files
-tmpclaude-*
-nul
-PLAN.md
+.env.*
 .claude/settings.local.json
+shots/
+
+# Left on disk by the former web version of this repository; may hold credentials
+/backend/
+/frontend/
+/venv/
+/HETZNER_*.md
+/DEPLOYMENT_GUIDE.md
+nul
+drive-service-key.json
