@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DocuBot</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="gate" id="gate" hidden></div>
+
+<div class="app" id="app" hidden>
+  <nav class="sidebar" aria-label="Main">
+    <div class="brand"><span class="brand-mark" id="brand-mark"></span><span>DocuBot</span></div>
+
+    <button class="btn-primary nav-open" id="nav-import" aria-haspopup="menu"><span data-icon="plus" data-size="16"></span><span>Add documents</span></button>
+
+    <div class="nav-group">
+      <span class="nav-title">Documents</span>
+      <button class="nav-item" data-route="home"><span data-icon="home"></span><span class="grow">Overview</span></button>
+      <button class="nav-item" data-route="inbox"><span data-icon="inbox"></span><span class="grow">Inbox</span><span class="count" data-count="inbox"></span></button>
+      <button class="nav-item" data-route="all"><span data-icon="file"></span><span class="grow">All documents</span><span class="count" data-count="docs"></span></button>
+      <button class="nav-item" data-route="favorites"><span data-icon="star"></span><span class="grow">Favorites</span><span class="count" data-count="favorites"></span></button>
+      <button class="nav-item" data-route="due"><span data-icon="bell"></span><span class="grow">Due dates</span><span class="count" data-count="due"></span></button>
+    </div>
+
+    <div class="nav-group">
+      <span class="nav-title">Browse</span>
+      <button class="nav-item" data-route="correspondents"><span data-icon="building"></span><span class="grow">Correspondents</span></button>
+      <button class="nav-item" data-route="types"><span data-icon="grid"></span><span class="grow">Types</span></button>
+      <button class="nav-item" data-route="tags"><span data-icon="tag"></span><span class="grow">Tags</span></button>
+      <button class="nav-item" data-route="reports"><span data-icon="chart"></span><span class="grow">Amounts</span></button>
+    </div>
+
+    <div class="nav-group nav-folders">
+      <span class="nav-title">Folders</span>
+      <div id="nav-folders"></div>
+      <button class="nav-item small accent" id="nav-add-folder"><span data-icon="plus"></span><span>Add folder</span></button>
+    </div>
+
+    <div class="nav-group nav-folders" id="nav-searches-group" hidden>
+      <span class="nav-title">Saved searches</span>
+      <div id="nav-searches"></div>
+    </div>
+
+    <div class="sidebar-foot">
+      <div class="scan-card" id="work-card" hidden>
+        <div class="scan-row"><strong id="work-title"></strong><span id="work-count"></span></div>
+        <div class="bar"><div class="bar-fill" id="work-bar"></div></div>
+        <span class="muted small" id="work-sub"></span>
+      </div>
+      <button class="nav-item small" data-route="trash"><span data-icon="trash"></span><span class="grow">Trash</span><span class="count" data-count="trash"></span></button>
+      <button class="nav-item small" data-route="settings"><span data-icon="settings"></span><span class="grow">Settings</span></button>
+      <button class="nav-item small" id="nav-lock" title="Lock now (Ctrl+L)"><span data-icon="lock"></span><span class="grow">Lock</span></button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <header class="toolbar" id="toolbar">
+      <div class="search" id="search">
+        <span data-icon="search"></span>
+        <div class="tokens" id="tokens"></div>
+        <label class="sr-only" for="search-input">Search</label>
+        <input id="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search words, names, numbers…">
+        <kbd>Ctrl K</kbd>
+        <div class="suggest" id="suggest" role="listbox" hidden></div>
+      </div>
+      <div class="seg" role="group" aria-label="Layout" id="seg-size">
+        <button data-size="list" title="List" aria-label="List"><span data-icon="list"></span></button>
+        <button data-size="small" title="Small previews" aria-label="Small previews"><span data-icon="gridS"></span></button>
+        <button data-size="medium" title="Large previews" aria-label="Large previews"><span data-icon="gridM"></span></button>
+      </div>
+      <button class="btn-outline" id="btn-filters" aria-pressed="false"><span data-icon="filter"></span>Filters<span class="badge" id="filter-count" hidden></span></button>
+    </header>
+
+    <div class="body">
+      <section class="view" id="view-list" aria-label="Documents" hidden>
+        <div class="scroller" id="scroller" tabindex="-1">
+          <div class="lib-head">
+            <h1 id="list-title"></h1>
+            <div class="lib-tools" id="list-tools"></div>
+          </div>
+          <p class="muted lib-sub" id="list-sub"></p>
+          <div class="vlist" id="vlist" role="grid"></div>
+          <div class="empty" id="empty" hidden></div>
+        </div>
+      </section>
+      <section class="view page" id="view-page" hidden></section>
+      <section class="view docview" id="view-doc" aria-label="Document" hidden></section>
+      <aside class="filters" id="filters" aria-label="Filters" hidden></aside>
+    </div>
+
+    <div class="selbar" id="selbar" hidden></div>
+  </main>
+</div>
+
+<dialog id="dlg" class="dialog"></dialog>
+<div class="drop-hint" id="drop-hint" hidden><div>Drop files or folders to add them</div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

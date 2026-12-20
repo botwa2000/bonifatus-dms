@@ -1,0 +1,16 @@
+{
+  "types": [
+    { "name": "Invoice", "words": ["rechnung", "invoice", "rechnungsnummer", "invoice number", "facture"] },
+    { "name": "Contract", "words": ["vertrag", "contract", "agreement", "vertragsnummer"] },
+    { "name": "Bank statement", "words": ["kontoauszug", "bank statement", "account statement", "depotauszug"] },
+    { "name": "Tax document", "words": ["steuerbescheid", "einkommensteuer", "finanzamt", "tax assessment", "tax return", "umsatzsteuer-voranmeldung"] },
+    { "name": "Insurance", "words": ["versicherungsschein", "versicherungsnummer", "insurance policy", "police nr", "beitragsrechnung"] },
+    { "name": "Payslip", "words": ["gehaltsabrechnung", "entgeltabrechnung", "lohnabrechnung", "payslip", "lohnsteuerbescheinigung"] },
+    { "name": "Medical", "words": ["arztbrief", "befund", "diagnose", "medical report", "patient"] },
+    { "name": "Certificate", "words": ["zeugnis", "urkunde", "certificate", "bescheinigung"] },
+    { "name": "Receipt", "words": ["kassenbon", "quittung", "receipt", "beleg-nr"] },
+    { "name": "Letter", "words": ["sehr geehrte", "dear sir", "dear madam"] },
+    { "name": "Manual", "words": ["bedienungsanleitung", "gebrauchsanweisung", "user manual", "user guide"] }
+  ],
+  "folders": ["Finance", "Taxes", "Insurance", "Home", "Work", "Health", "Vehicle", "Personal"]
+}

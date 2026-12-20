@@ -1,0 +1,131 @@
+name: Build Windows installer
+
+# Every push to main builds and tests DocuBot on Windows and attaches the installer
+# to the run (Actions → this run → Artifacts). Pushing a tag like v0.2.0 also publishes a
+# GitHub Release with the installer, SHA-256 checksums and a signed build-provenance attestation.
+#
+# Supply-chain hardening: third-party actions are pinned to full commit SHAs, the default
+# token is read-only, credentials are not persisted, no dependency cache is shared between
+# runs, and `npm ci` installs exactly what package-lock.json lists.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install (exact lockfile)
+        run: npm ci
+
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Database driver is the pinned one
+        run: git diff --exit-code src/config/native-hashes.json
+
+      - name: Unit tests
+        run: npm test
+
+      # These drive the app through a debugger, which the release build refuses (fuses).
+      # They run against the same code here; release-check.js then tests the real exe.
+      - name: End-to-end tests
+        timeout-minutes: 12
+        run: node test/e2e.mjs shots
+
+      - name: Security tests (hostile files, scripts, requests, network, plain text on disk)
+        timeout-minutes: 12
+        run: node test/security-e2e.mjs
+
+      - name: Build release installer (all security fuses on)
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: Verify security fuses of the release build
+        shell: bash
+        run: |
+          npx @electron/fuses read --app dist/win-unpacked/DocuBot.exe | tee fuses.txt
+          for f in "RunAsNode is Disabled" "EnableNodeOptionsEnvironmentVariable is Disabled" \
+                   "EnableNodeCliInspectArguments is Disabled" "EnableEmbeddedAsarIntegrityValidation is Enabled" \
+                   "OnlyLoadAppFromAsar is Enabled" "GrantFileProtocolExtraPrivileges is Disabled"; do
+            grep -q "$f" fuses.txt || { echo "::error::fuse check failed: $f"; exit 1; }
+          done
+
+      - name: Release build checks (starts; can't run as Node; tampered files refused)
+        run: node test/release-check.js --exe dist/win-unpacked/DocuBot.exe
+
+      - name: Install, update-over-old and uninstall test (real installer, silent)
+        shell: bash
+        run: node test/install-test.js dist/DocuBot-Setup-*.exe
+
+      - name: Checksums
+        shell: bash
+        run: cd dist && sha256sum DocuBot-Setup-*.exe | tee SHA256SUMS.txt
+
+      - name: Upload screenshots from the tests
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-screenshots
+          path: shots/
+          if-no-files-found: ignore
+
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: DocuBot-Setup
+          path: |
+            dist/DocuBot-Setup-*.exe
+            dist/SHA256SUMS.txt
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: DocuBot-*
+          merge-multiple: true
+          path: dist
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'dist/DocuBot-*.exe'
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release create "$TAG" dist/DocuBot-*.exe dist/SHA256SUMS.txt --repo "$REPO" \
+            --title "DocuBot $TAG" \
+            --notes "Download **DocuBot-Setup** and run it to install DocuBot on Windows. Verify with SHA256SUMS.txt or \`gh attestation verify <file> --repo $REPO\`."

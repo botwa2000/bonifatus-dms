@@ -1,0 +1,104 @@
+{
+  "name": "docubot",
+  "productName": "DocuBot",
+  "version": "0.1.0",
+  "description": "DocuBot — a private, encrypted document archive for Windows",
+  "author": "DocuBot",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/unit/*.test.*js\"",
+    "test:e2e": "node test/e2e.mjs",
+    "test:security": "node test/security-e2e.mjs",
+    "test:release": "node test/release-check.js --exe dist/win-unpacked/DocuBot.exe",
+    "dist": "electron-builder --win --x64 --publish never",
+    "icon": "node scripts/make-icon.js",
+    "prepare": "node scripts/vendor.js"
+  },
+  "dependencies": {
+    "better-sqlite3-multiple-ciphers": "13.2.0"
+  },
+  "devDependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
+    "@electron/fuses": "2.1.3",
+    "@tesseract.js-data/deu": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/fra": "1.0.0",
+    "@tesseract.js-data/ita": "1.0.0",
+    "@tesseract.js-data/rus": "1.0.0",
+    "@tesseract.js-data/spa": "1.0.0",
+    "@tesseract.js-data/ukr": "1.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "pdfjs-dist": "6.5.438",
+    "playwright": "1.65.2",
+    "postal-mime": "4.2.1",
+    "tesseract.js": "7.0.0",
+    "utif2": "4.1.0"
+  },
+  "build": {
+    "appId": "com.docubot.vault",
+    "productName": "DocuBot",
+    "copyright": "DocuBot",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json",
+      "!**/*.map",
+      "!src/renderer/vendor/**/*.d.ts",
+      "!node_modules/better-sqlite3-multiple-ciphers/{deps,src}/**",
+      "!node_modules/better-sqlite3-multiple-ciphers/prebuilds/!(win32-x64.node)",
+      "!node_modules/node-addon-api/**"
+    ],
+    "npmRebuild": false,
+    "asar": {
+      "smartUnpack": false
+    },
+    "asarUnpack": [
+      "node_modules/better-sqlite3-multiple-ciphers/prebuilds/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "DocuBot-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DocuBot",
+      "deleteAppDataOnUninstall": false
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "loadBrowserProcessSpecificV8Snapshot": false,
+      "grantFileProtocolExtraPrivileges": false
+    },
+    "electronLanguages": [
+      "en-US",
+      "de"
+    ],
+    "artifactBuildStarted": "scripts/manifest.js",
+    "compression": "maximum",
+    "publish": null
+  }
+}

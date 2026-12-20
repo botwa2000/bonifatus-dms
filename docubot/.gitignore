@@ -1,0 +1,9 @@
+node_modules/
+dist/
+test/.tmp/
+src/renderer/vendor/
+*.log
+.env
+.env.*
+.claude/settings.local.json
+shots/

@@ -1,0 +1,306 @@
+'use strict';
+// Every request the window can make. Each handler checks the sender, validates its arguments
+// and, unless marked open, works only while the vault is unlocked.
+const path = require('path');
+const fs = require('fs');
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard } = require('electron');
+const cfg = require('./config');
+const sec = require('./security');
+const { VaultError, passwordProblem } = require('./vault');
+const { findBackups, restore, verifyVault } = require('./backup');
+const { checkProgramFiles } = require('./installcheck');
+const { ProcessorError } = require('./processor');
+
+const { v } = sec;
+
+function registerIpc(ctx) {
+  const { vault, pipeline, settings, exporter, backup, external, prefs, send, log } = ctx;
+
+  const handle = (channel, fn, { open = false } = {}) => {
+    ipcMain.handle(channel, async (e, ...args) => {
+      if (!sec.isTrustedFrame(e.senderFrame, ctx.win?.webContents)) throw new Error('untrusted sender');
+      // Expected failures are answers, not exceptions: Electron would print them to the console.
+      try {
+        if (!open && !vault.unlocked) throw new VaultError('locked', 'DocuBot is locked.');
+        return { ok: true, value: await fn(...args) };
+      } catch (err) {
+        if (err instanceof VaultError) return { ok: false, code: err.code, message: err.message };
+        if (err instanceof sec.ValidationError) return { ok: false, code: 'invalid', message: `Invalid input: ${err.message}.` };
+        if (err instanceof ProcessorError || err.problem) return { ok: false, code: 'problem', message: err.problem || 'This document could not be shown.' };
+        log(`${channel}: ${err.stack || err}`);
+        return { ok: false, code: 'error', message: err.message };
+      }
+    });
+  };
+  const pickFolder = async (title, buttonLabel) => {
+    const r = await dialog.showOpenDialog(ctx.win, { title, buttonLabel, properties: ['openDirectory', 'createDirectory'] });
+    return r.canceled ? null : r.filePaths[0];
+  };
+  const confirm = async (message, detail, button) => (await dialog.showMessageBox(ctx.win, { type: 'warning', buttons: [button, 'Cancel'], defaultId: 1, cancelId: 1, title: 'DocuBot', message, detail })).response === 0;
+  const changed = (x) => {
+    send('changed');
+    return x;
+  };
+  const purge = async (ids) => {
+    await backup.running?.catch(() => {});
+    const blobs = vault.store.purge(ids);
+    for (const b of blobs) await vault.deleteFile(b);
+    return changed(ids.length);
+  };
+
+  // ---------- vault ----------
+  handle('vault:state', () => ({
+    exists: vault.exists(), unlocked: vault.unlocked, dir: vault.dir, version: app.getVersion(), programOk: prefs.get('programCheck')?.status !== 'problems',
+    minPassword: cfg.crypto.passwordMinLength, choices: cfg.choices, extensions: Object.keys(cfg.fileTypes), soonDays: cfg.reminders.soonDays, trashDays: cfg.trash.days,
+  }), { open: true });
+  handle('vault:checkPassword', (pw) => passwordProblem(typeof pw === 'string' ? pw.slice(0, 1000) : ''), { open: true });
+  handle('vault:chooseDir', async () => {
+    if (vault.exists()) throw new VaultError('exists', 'There is already a vault.');
+    const dir = await pickFolder('Where should DocuBot keep your documents?', 'Use this folder');
+    if (!dir) return null;
+    if (sec.isUncPath(dir)) throw new VaultError('network', 'Please choose a folder on this PC. Network folders can be used for backups.');
+    const own = path.join(dir, 'DocuBot vault');
+    vault.dir = own;
+    prefs.set('vaultDir', own);
+    return { dir: own, exists: vault.exists() };
+  }, { open: true });
+  handle('vault:create', (pw) => vault.create(v.password(pw)), { open: true });
+  handle('vault:unlock', (pw) => vault.unlock(v.password(pw)), { open: true });
+  handle('vault:reset', (key, pw) => vault.resetPassword(v.str(key, 100), v.password(pw)), { open: true });
+  handle('vault:lock', () => vault.lock('manual'));
+  handle('vault:changePassword', (a, b) => vault.changePassword(v.password(a), v.password(b)));
+  handle('vault:renewRecovery', (pw) => vault.renewRecoveryKey(v.password(pw)));
+  handle('vault:saveRecovery', async (key) => {
+    const k = v.str(key, 40);
+    const r = await dialog.showSaveDialog(ctx.win, { title: 'Save the recovery key', defaultPath: 'DocuBot recovery key.txt', filters: [{ name: 'Text', extensions: ['txt'] }] });
+    if (r.canceled) return false;
+    await fs.promises.writeFile(r.filePath, `DocuBot recovery key\r\n\r\n${k}\r\n\r\nWith this key anyone who has your vault or a backup can open it.\r\nKeep it away from this PC: print it, or store it in a password manager.\r\n`);
+    return true;
+  }, { open: true });
+
+  // ---------- restore (only while locked) ----------
+  let offered = [];
+  handle('restore:find', async () => {
+    const dir = await pickFolder('Choose the folder or drive with your DocuBot backup', 'Search here');
+    if (!dir) return null;
+    offered = findBackups(dir);
+    return offered.map((b, i) => ({ i, date: b.date }));
+  }, { open: true });
+  handle('restore:run', async (i, pw) => {
+    if (vault.unlocked) throw new VaultError('unlocked', 'Lock DocuBot first.');
+    const b = offered[v.int(i, 0, Math.max(0, offered.length - 1))];
+    if (!b) throw new VaultError('none', 'Choose a backup first.');
+    return restore(b, v.password(pw), vault.dir, (p) => send('backup', p)).finally(() => send('backup', null));
+  }, { open: true });
+
+  // ---------- documents ----------
+  handle('docs:list', (filter) => vault.store.list(v.filter(filter)));
+  handle('docs:snippets', (text, ids) => vault.store.snippets(v.str(text, 500), v.ids(ids, 200)));
+  handle('docs:get', (id) => vault.store.doc(v.id(id)));
+  handle('docs:text', (id) => vault.store.text(v.id(id)));
+  handle('docs:similar', (id) => vault.store.similar(v.id(id)));
+  handle('docs:activity', (id) => vault.store.activity({ docId: v.id(id), limit: 50 }));
+  handle('docs:update', (ids, patch) => changed(vault.store.update(v.ids(ids), v.patch(patch))));
+  handle('docs:link', (a, b) => changed(vault.store.link(v.id(a), v.id(b))));
+  handle('docs:unlink', (a, b) => changed(vault.store.unlink(v.id(a), v.id(b))));
+  handle('docs:trash', (ids) => changed(vault.store.trash(v.ids(ids))));
+  handle('docs:restore', (ids) => changed(vault.store.restore(v.ids(ids))));
+  handle('docs:purge', async (ids) => {
+    const list = v.ids(ids);
+    if (!(await confirm(list.length === 1 ? 'Delete this document for good?' : `Delete ${list.length} documents for good?`, 'This cannot be undone. Copies in your backups stay until those backups are replaced.', 'Delete for good'))) return 0;
+    return purge(list);
+  });
+  handle('docs:emptyTrash', async () => {
+    const list = vault.store.trashIds();
+    if (!list.length || !(await confirm(`Delete ${list.length} ${list.length === 1 ? 'document' : 'documents'} for good?`, 'This cannot be undone. Copies in your backups stay until those backups are replaced.', 'Empty trash'))) return 0;
+    return purge(list);
+  });
+  handle('docs:reread', (ids) => {
+    vault.store.requeue(v.ids(ids));
+    pipeline.failures.clear();
+    pipeline.pump();
+    changed();
+  });
+  handle('docs:applyRules', (ids) => changed(pipeline.applyRules(ids === null ? vault.store.list({}).rows.map((r) => r.id) : v.ids(ids))));
+
+  // ---------- viewer ----------
+  handle('view:open', (id, n) => ctx.view(v.id(id), v.int(n, 1, 1e6), 'open'));
+  handle('view:words', (id, n, page) => ctx.view(v.id(id), v.int(n, 1, 1e6), 'words', { page: v.int(page, 0, cfg.limits.pages) }));
+  handle('docs:print', async (id) => {
+    const ver = vault.store.version(v.id(id));
+    const { pages } = await ctx.view(id, ver.n, 'open');
+    const win = new BrowserWindow({ show: false, parent: ctx.win, webPreferences: { session: ctx.ui, sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false } });
+    try {
+      await win.loadURL(`${sec.APP_ORIGIN}/print.html#${id}/${ver.n}/${pages.length}/${pages[0][0] > pages[0][1] ? 'l' : 'p'}`);
+      await new Promise((ok, bad) => {
+        const t = setTimeout(() => bad(new Error('The pages could not be prepared in time.')), cfg.processor.renderTimeoutMs * 4);
+        win.webContents.on('page-title-updated', (_e, title) => {
+          if (title === 'ready' || title === 'failed') end(title);
+        });
+        const end = (title) => {
+          clearTimeout(t);
+          if (title === 'ready') ok();
+          else bad(new Error('Some pages could not be prepared. Nothing was printed.'));
+        };
+        if (['ready', 'failed'].includes(win.webContents.getTitle())) end(win.webContents.getTitle());
+      });
+      const done = await new Promise((ok) => win.webContents.print({ silent: false, printBackground: true, landscape: pages[0][0] > pages[0][1] }, ok));
+      if (done && vault.unlocked) vault.store.log('doc.printed', id);
+      return done;
+    } finally {
+      win.destroy();
+    }
+  });
+  handle('docs:openExternal', (id, n) => external.openDoc(v.id(id), n === null || n === undefined ? null : v.int(n, 1, 1e6)));
+  handle('external:save', (token) => external.saveVersion(v.str(token, 16)));
+
+  // ---------- import ----------
+  const importOpts = (o) => ({ folderId: v.optId(o?.folderId), keepFolders: o?.keepFolders === true });
+  handle('import:pick', async (what, opts) => {
+    const folder = v.oneOf(what, ['files', 'folder']) === 'folder';
+    const r = await dialog.showOpenDialog(ctx.win, {
+      title: folder ? 'Import a folder' : 'Import documents', buttonLabel: 'Import',
+      properties: folder ? ['openDirectory'] : ['openFile', 'multiSelections'],
+      filters: folder ? undefined : [{ name: 'Documents', extensions: Object.keys(cfg.fileTypes) }],
+    });
+    return r.canceled ? null : pipeline.importPaths(r.filePaths, importOpts(opts));
+  });
+  handle('import:paths', (paths, opts) => pipeline.importPaths(v.paths(paths), importOpts(opts)));
+  handle('import:clipboard', async () => {
+    const img = clipboard.readImage();
+    if (!img.isEmpty()) return pipeline.importBytes(`Picture ${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.png`, img.toPNG(), { source: 'clipboard' });
+    const text = clipboard.readText().slice(0, cfg.limits.textChars);
+    if (!text.trim()) return null;
+    return pipeline.importBytes(`${sec.safeFileName(text.trim().split('\n')[0], 60)}.txt`, Buffer.from(text), { source: 'clipboard' });
+  });
+  handle('docs:newVersion', async (id) => {
+    const doc = v.id(id);
+    const r = await dialog.showOpenDialog(ctx.win, { title: 'Choose the new version', buttonLabel: 'Use as new version', properties: ['openFile'], filters: [{ name: 'Documents', extensions: Object.keys(cfg.fileTypes) }] });
+    return r.canceled ? null : pipeline.addVersion(doc, path.basename(r.filePaths[0]), r.filePaths[0]);
+  });
+  handle('docs:useVersion', (id, n) => {
+    vault.store.useVersion(v.id(id), v.int(n, 1, 1e6));
+    pipeline.pump();
+    changed();
+  });
+  handle('docs:combine', async (ids, title) => {
+    const name = v.str(title, 200);
+    const files = [];
+    let size = 0;
+    for (const id of v.ids(ids, 200)) {
+      const ver = vault.store.version(id);
+      const type = cfg.fileTypes[ver?.ext];
+      if (!ver || type.kind === 'file') throw new Error(`“${ver?.title}” cannot be turned into a PDF.`);
+      size += ver.size;
+      if (size > cfg.limits.previewBytes) throw new Error('These documents are too large to be combined.');
+      files.push({ bytes: await vault.readFile(ver.blob), kind: type.kind, ext: ver.ext, mime: type.mime, title: ver.title });
+    }
+    ctx.viewing = null;
+    const { bytes } = await ctx.viewer.run('combine', { files, limits: { ...cfg.limits, textPreviewPages: cfg.processor.textPreviewPages } }, { timeout: cfg.processor.analyzeTimeoutMs });
+    return pipeline.importBytes(`${sec.safeFileName(name, 150)}.pdf`, bytes, { source: 'combined' });
+  });
+
+  // ---------- names, folders, searches, rules, reports ----------
+  handle('names:list', (kind) => vault.store.names(v.kind(kind)));
+  handle('names:add', (kind, name) => changed(vault.store.nameId(v.kind(kind), v.str(name, 120))));
+  handle('names:rename', (kind, id, name) => changed(vault.store.rename(v.kind(kind), v.id(id), v.str(name, 120))));
+  handle('names:remove', (kind, id) => changed(vault.store.removeName(v.kind(kind), v.id(id))));
+  handle('types:words', (id, words) => vault.store.setTypeWords(v.id(id), v.list(words, (w) => v.str(w, 80), 100)));
+  handle('folders:list', () => vault.store.folders());
+  handle('folders:add', (name, parent) => changed(vault.store.addFolder(v.str(name, 80), v.optId(parent))));
+  handle('folders:rename', (id, name) => changed(vault.store.renameFolder(v.id(id), v.str(name, 80))));
+  handle('folders:move', (id, parent) => changed(vault.store.moveFolder(v.id(id), v.optId(parent))));
+  handle('folders:remove', (id) => changed(vault.store.removeFolder(v.id(id))));
+  handle('searches:list', () => vault.store.searches());
+  handle('searches:save', (name, filter) => changed(vault.store.saveSearch(v.str(name, 80), v.filter(filter))));
+  handle('searches:remove', (id) => changed(vault.store.removeSearch(v.id(id))));
+  handle('rules:list', () => vault.store.rules());
+  handle('rules:save', (rule) => vault.store.saveRule(v.rule(rule)));
+  handle('rules:remove', (id) => vault.store.removeRule(v.id(id)));
+  handle('stats', () => ({ ...vault.store.stats(), progress: pipeline.progress, lastBackup: vault.store.getSetting('lastBackup'), lastCheck: vault.store.getSetting('lastCheck') }));
+  handle('report', (by, filter) => vault.store.report(v.oneOf(by, ['year', 'correspondent', 'type']), v.filter(filter)));
+
+  // ---------- watched folders ----------
+  handle('watch:list', () => vault.store.watched().map((w) => ({ ...w, offline: ctx.watcher.offline.has(w.id) })));
+  handle('watch:add', async () => {
+    const dir = await pickFolder('Watch a folder for new documents', 'Watch this folder');
+    if (!dir) return null;
+    if (sec.isInside(ctx.dataDir, dir) || sec.isInside(vault.dir, dir) || sec.isInside(dir, vault.dir)) throw new Error("This folder contains DocuBot's own data. Please choose another one.");
+    vault.store.addWatched(dir, 'keep');
+    vault.store.log('watch.added', null, dir);
+    return true;
+  });
+  handle('watch:after', (id, after) => {
+    const w = vault.store.watched().find((x) => x.id === v.id(id));
+    if (w) vault.store.addWatched(w.path, v.oneOf(after, ['keep', 'trash']));
+  });
+  handle('watch:remove', (id) => vault.store.removeWatched(v.id(id)));
+
+  // ---------- export and backup ----------
+  handle('export:docs', async (ids) => {
+    const list = v.ids(ids);
+    const dir = await pickFolder(`Export ${list.length} ${list.length === 1 ? 'document' : 'documents'} (readable, not encrypted)`, 'Export here');
+    if (!dir) return null;
+    const n = await exporter.files(list, dir);
+    shell.openPath(dir);
+    return n;
+  });
+  handle('export:csv', async (filter) => {
+    const f = v.filter(filter);
+    const r = await dialog.showSaveDialog(ctx.win, { title: 'Save list', defaultPath: 'DocuBot list.csv', filters: [{ name: 'CSV', extensions: ['csv'] }] });
+    if (r.canceled) return false;
+    await fs.promises.writeFile(r.filePath, exporter.list(f));
+    vault.store.log('list.exported');
+    return true;
+  });
+  handle('export:all', async (pw) => {
+    await vault.checkPassword(v.password(pw)); // asked again before everything leaves the vault in readable form
+    const dir = await pickFolder('Export everything (readable, not encrypted)', 'Export here');
+    if (!dir) return null;
+    const r = await exporter.everything(dir, (p) => send('backup', p)).finally(() => send('backup', null));
+    shell.openPath(r.dir);
+    return r.count;
+  });
+  handle('backup:chooseDir', async () => {
+    const dir = await pickFolder('Where should backups go? (best: another drive)', 'Back up here');
+    if (dir) saveSettings({ backupDir: dir });
+    return dir;
+  });
+  handle('backup:run', () => {
+    const { backupDir } = settings();
+    if (!backupDir) throw new Error('Choose a backup folder first.');
+    if (!fs.existsSync(backupDir)) throw new Error('The backup folder is not available. Is the drive connected?');
+    return backup.run(backupDir);
+  });
+  handle('vault:verify', () => verifyVault(vault, (p) => send('backup', p)).finally(() => send('backup', null)));
+
+  // ---------- settings, log, program ----------
+  const saveSettings = (patch) => {
+    vault.store.setSetting('settings', { ...vault.store.getSetting('settings', {}), ...patch });
+    ctx.applySettings();
+    return settings();
+  };
+  handle('settings:get', () => settings());
+  handle('settings:set', (patch) => {
+    const p = v.settingsPatch(patch);
+    const before = settings();
+    const weaker = ['autoLockMinutes', 'lockOnScreenLock', 'hideFromCapture'].filter((k) => k in p && p[k] !== before[k]);
+    for (const k of weaker) vault.store.log('settings.security', null, `${k}: ${before[k]} → ${p[k]}`);
+    return saveSettings(p);
+  });
+  handle('activity:list', (before) => vault.store.activity({ before: v.optId(before) }));
+  handle('activity:verify', () => vault.store.verifyActivity());
+  handle('clipboard:write', (text) => clipboard.writeText(v.str(text, cfg.limits.textChars, { multiline: true })));
+  const verifyProgram = async () => {
+    const r = await checkProgramFiles({ appDir: path.dirname(process.execPath), resourcesDir: process.resourcesPath, version: app.getVersion(), productName: app.getName(), isPackaged: app.isPackaged });
+    if (r.status !== 'skipped') prefs.set('programCheck', { version: app.getVersion(), status: r.status });
+    if (r.status === 'problems') log(`program files: ${r.status}, ${['changed', 'missing', 'extra'].map((k) => `${k} ${r[k]?.length || 0}`).join(', ')}`);
+    return r;
+  };
+  handle('app:verify', verifyProgram);
+  // After an installation or update, and as long as there are problems: check by itself.
+  const last = prefs.get('programCheck');
+  if (last?.version !== app.getVersion() || last.status !== 'ok') verifyProgram().catch((e) => log(`program check: ${e.message}`));
+}
+
+module.exports = { registerIpc };
