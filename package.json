@@ -14,7 +14,7 @@
     "test:release": "node test/release-check.js --exe dist/win-unpacked/DocuBot.exe",
     "dist": "electron-builder --win --x64 --publish never",
     "icon": "node scripts/make-icon.js",
-    "prepare": "node scripts/vendor.js"
+    "setup": "install-electron && node scripts/vendor.js"
   },
   "dependencies": {
     "better-sqlite3-multiple-ciphers": "13.2.0"

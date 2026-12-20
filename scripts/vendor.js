@@ -1,5 +1,5 @@
 // Copies the third-party browser files the document processor needs into src/renderer/vendor
-// (gitignored) and pins the hash of the database driver. Runs after `npm install` / `npm ci`.
+// (gitignored) and pins the hash of the database driver. Part of `npm run setup`.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');

@@ -30,7 +30,7 @@ Report security problems privately through GitHub's **Report a vulnerability** (
 | 12 | **Changed program files** | Electron fuses: no Node.js mode, no `NODE_OPTIONS`, no debugger, only the integrity-checked archive is loaded. The single file outside it, the database driver, has its SHA-256 pinned inside. After each installation all files are compared with the build's manifest. |
 | 13 | **Unnoticed manipulation** | Damaged or exchanged documents fail to decrypt. "Check the vault" reads everything back. The activity log is an HMAC chain, so changed or removed entries show. |
 | 14 | **Losing data** (broken disk, ransomware, mistakes) | Incremental encrypted backups with up to 90 restore points, copies verified after writing. A restore is fully checked before it replaces anything, and the old vault is kept. Trash, versions and deletion protection. |
-| 15 | **Supply chain** | One runtime dependency. Exact versions from the lockfile, the driver's hash pinned, build actions pinned to commits, read-only tokens, and checksums and build attestation for releases. |
+| 15 | **Supply chain** | One runtime dependency. Exact versions from the lockfile, no install scripts of dependencies, the driver's hash pinned, build actions pinned to commits, read-only tokens, and checksums and build attestation for releases. |
 
 ## Tests
 

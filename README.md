@@ -70,7 +70,8 @@ AES-256-GCM for files, SQLCipher for the index, scrypt for the password. Documen
 Needs Node.js 22+ and Windows.
 
 ```bash
-npm ci                 # exact versions; also copies the bundled libraries
+npm ci                 # exact versions
+npm run setup          # fetch Electron (checksum verified), copy the bundled libraries
 npm start              # run the app
 npm test               # unit tests
 npm run test:e2e       # the whole app, like a user
