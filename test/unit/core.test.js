@@ -146,6 +146,31 @@ test('vault: guessing is slowed down', async () => {
   vault.lock();
 });
 
+test('vault: Windows Hello slot opens only with the same signature', async () => {
+  // Stand-in for the TPM: a deterministic signature, as Windows Hello's RSA signatures are.
+  const tpm = crypto.randomBytes(32);
+  const sign = (k) => async (challenge) => crypto.createHmac('sha512', k).update(challenge).digest();
+  const vault = new Vault(dir('hello'));
+  await vault.create(PW);
+  await assert.rejects(vault.helloSlot('not the password at all', sign(tpm)), /Wrong password/);
+  const slot = await vault.helloSlot(PW, sign(tpm));
+  assert.equal(slot.id, vault.headerId());
+  assert.ok(!JSON.stringify(slot).includes(PW));
+  vault.lock();
+  await assert.rejects(vault.unlockWithHello(slot, sign(crypto.randomBytes(32))), (e) => e.code === 'hello');
+  assert.equal(vault.unlocked, false);
+  await assert.rejects(vault.unlockWithHello({ ...slot, id: 'f'.repeat(32) }, sign(tpm)), (e) => e.code === 'hello');
+  await assert.rejects(vault.unlockWithHello(slot, async () => Buffer.alloc(8)), (e) => e.code === 'hello');
+  await vault.unlockWithHello(slot, sign(tpm));
+  assert.equal(vault.unlocked, true);
+  // A new password keeps the slot working: it wraps the same master key.
+  await vault.changePassword(PW, `${PW} two`);
+  vault.lock();
+  await vault.unlockWithHello(slot, sign(tpm));
+  assert.equal(vault.unlocked, true);
+  vault.lock();
+});
+
 test('vault: header and index tampering is refused', async () => {
   const d = dir('header');
   const vault = new Vault(d);

@@ -11,13 +11,14 @@ const btn = (action, label, ic) => `<button class="btn-outline" data-do="${actio
 const card = (title, ic, body) => `<section class="info-card" style="gap:2px"><h2>${icon(ic, 18)}${esc(title)}</h2>${body}</section>`;
 
 export async function settings(app) {
-  const [s, watched, st] = await Promise.all([call('settings:get'), call('watch:list'), call('stats')]);
+  const [s, watched, st, hello] = await Promise.all([call('settings:get'), call('watch:list'), call('stats'), call('hello:state')]);
   const { choices } = app.config;
   const days = { 0: 'Only by hand', 1: 'Every day', 7: 'Every week', 30: 'Every month' };
   page.innerHTML = `<div class="page-head"><h1>Settings</h1><span class="muted small">BoniDMS ${esc(app.config.version)}</span></div>
     ${card('Security', 'shield', `
       ${row('Master password', 'Encrypts everything. Nobody can reset it without your recovery key.', btn('password', 'Change…', 'key'))}
       ${row('Recovery key', 'Create a new one if the old key was lost or seen by someone.', btn('recovery', 'New key…', 'key'))}
+      ${row('Unlock with Windows Hello', hello.available ? `Fingerprint, face or Windows PIN, on this PC only. The master password is still asked every ${hello.everyDays} days.` : 'Not available: set up a fingerprint, face or PIN in Windows Settings → Accounts → Sign-in options.', `<button class="switch" role="switch" aria-checked="${hello.on}" data-do="hello" aria-label="Unlock with Windows Hello" ${hello.available || hello.on ? '' : 'disabled'}></button>`)}
       ${sel('autoLockMinutes', s, 'Lock when not used', 'BoniDMS forgets all keys and closes the vault.', choices.autoLockMinutes.map((m) => [m, `After ${plural(m, 'minute')}`]))}
       ${sw('lockOnScreenLock', s, 'Lock together with Windows', 'Also locks whenever the PC goes to sleep.')}
       ${sw('hideFromCapture', s, 'Hide from screenshots', 'The window stays black in screenshots, screen sharing and Windows Recall.')}
@@ -109,6 +110,22 @@ const actions = {
       },
     });
     if (ok) toast('Password changed. Older backups still open with the old password until the next backup.', { long: true });
+  },
+  async hello(app, again) {
+    const h = await call('hello:state');
+    if (h.on) {
+      await call('hello:off');
+      toast('Windows Hello turned off. Unlock with your master password.');
+      return again();
+    }
+    const ok = await dialog({
+      title: 'Unlock with Windows Hello',
+      body: '<p class="muted">Enter your master password. Windows then asks for your fingerprint, face or PIN to set up a key that only this PC can use.</p><label class="field"><span>Master password</span><input type="password" autocomplete="current-password"></label>',
+      ok: 'Turn on',
+      read: async (d) => (await call('hello:on', $('input', d).value), true),
+    });
+    if (ok) toast('Windows Hello is on. Keep your master password: it is still needed on other PCs and every few weeks.', { long: true });
+    return again();
   },
   async recovery() {
     let key = null;

@@ -7,6 +7,7 @@ Report security problems privately through GitHub's **Report a vulnerability** (
 ## Design in short
 
 - **Keys**: master password → scrypt (N=2¹⁷, r=8, p=1, 128 MB per guess) → unwraps a random 256-bit master key. A 150-bit random recovery key is a second, independent way to unwrap it. HKDF-SHA256 derives separate keys for files, index and activity log.
+- **Windows Hello** (optional, Settings): turning it on asks for the master password, then Windows creates an RSA key in this PC's TPM. BoniDMS has Windows sign a random challenge with it; HKDF-SHA256 of the signature wraps the master key. The wrapped key and the challenge stay on this PC (settings file), never in the vault or its backups, and only that TPM, after fingerprint, face or Windows PIN, can produce the signature again. The master password is still asked every 14 days (`hello.passwordEveryDays`), so it is not forgotten. The small helper that talks to Windows Hello (`native/hello/BoniDMSHello.cs`) is built from source with the C# compiler that ships with Windows.
 - **Documents**: AES-256-GCM in 1 MB pieces, a new random key for every file. Each piece is bound to its file, position and end, so changed, cut, reordered or swapped files are detected.
 - **Index** (titles, text, previews, notes, settings, log): SQLCipher 4 format, AES-256 with an HMAC on every page.
 - **While locked**, BoniDMS holds no key, no open database and no document processor, and the window is reloaded.
@@ -44,6 +45,7 @@ Report security problems privately through GitHub's **Report a vulnerability** (
 
 - **Malware that runs as you** while BoniDMS is open can read what you see, log your password or copy the memory. No desktop app can prevent that. Keep Windows updated and lock BoniDMS when you don't need it.
 - **Weak passwords.** Encryption is as strong as your master password. BoniDMS can suggest a random one (about 145 bits) to keep in a password manager; otherwise use four or five random words. A suggested password copied with its Copy button is taken off the clipboard again after 30 seconds (`crypto.clipboardClearSeconds`); text fields never offer to copy a password out.
+- **Windows Hello accepts the Windows PIN** as well as a fingerprint or face; that is Windows's rule, not BoniDMS's. The TPM blocks PIN guessing after a few tries, but someone who knows your Windows PIN can unlock BoniDMS on this PC while Windows Hello is on.
 - **Lost password and lost recovery key** mean lost documents. There is no back door.
 - **Memory**: keys are wiped when locking, but JavaScript cannot guarantee that copies of passwords or text are erased at once, and Windows may write memory to the page file or the hibernation file. Turn on BitLocker or Windows device encryption.
 - **Overwriting on SSDs** is not reliable, because the drive moves data around. Deleted documents were encrypted anyway. The same is not true for exported or temporarily opened copies.

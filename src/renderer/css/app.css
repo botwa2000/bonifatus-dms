@@ -165,3 +165,5 @@ button.row:hover, .row.link:hover { background: var(--surface-3); }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+.gate-card #g-hello { height: 46px; justify-content: center; gap: 10px; }
+.gate-card .center { text-align: center; margin: -4px 0 0; }

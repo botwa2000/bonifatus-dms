@@ -69,6 +69,14 @@ function recoverySlot(id, master, recoveryKey) {
   return { key };
 }
 
+async function helloKey(sign, id, challenge) {
+  const sig = await sign(challenge);
+  if (!Buffer.isBuffer(sig) || sig.length < 64) throw new VaultError('hello', 'Windows Hello gave no usable answer.');
+  const kek = c.subkey(sig, Buffer.concat([Buffer.from(id, 'hex'), challenge]), 'windows-hello');
+  c.wipe(sig);
+  return kek;
+}
+
 /** Password rules: long, not trivially repetitive, not one of the famous ones. */
 function passwordProblem(pw) {
   const { passwordMinLength: lo, passwordMaxLength: hi } = cfg.crypto;
@@ -252,6 +260,54 @@ class Vault extends EventEmitter {
       this.#saveHeader(h);
       this.store?.log('vault.recoveryRenewed');
       return recoveryKey;
+    });
+  }
+
+  /** The vault's id, or null when there is no readable vault. */
+  headerId() {
+    try {
+      return readHeader(this.dir).id;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Windows Hello: wraps the master key with a key derived from a TPM signature of a random
+   * challenge. The result is kept on this PC only (prefs), never in the vault or its backups.
+   * `sign(challenge)` returns the signature after Windows has checked the person.
+   */
+  async helloSlot(password, sign) {
+    const { h, master } = await this.#guard(() => this.#masterFromPassword(password));
+    try {
+      const challenge = crypto.randomBytes(32);
+      const kek = await helloKey(sign, h.id, challenge);
+      const key = c.seal(kek, master, aad(h.id, 'hello')).toString('base64');
+      c.wipe(kek);
+      this.store?.log('vault.helloOn');
+      return { id: h.id, challenge: challenge.toString('base64'), key };
+    } finally {
+      c.wipe(master);
+    }
+  }
+
+  async unlockWithHello(slot, sign) {
+    if (this.unlocked) return;
+    const h = readHeader(this.dir);
+    if (slot?.id !== h.id) throw new VaultError('hello', 'Windows Hello was set up for another vault. Unlock with your password.');
+    // The prompt can take a while, so the person may type the password meanwhile: the guard comes after it.
+    const kek = await helloKey(sign, h.id, Buffer.from(slot.challenge, 'base64'));
+    await this.#guard(async () => {
+      if (this.unlocked) return;
+      let master;
+      try {
+        master = c.open(kek, Buffer.from(slot.key, 'base64'), aad(h.id, 'hello'));
+      } catch {
+        throw new VaultError('hello', 'Windows Hello no longer opens this vault. Unlock with your password and turn Windows Hello on again in Settings.');
+      } finally {
+        c.wipe(kek);
+      }
+      this.#open(h.id, master, () => this.store.log('vault.unlocked', null, 'Windows Hello'));
     });
   }
 

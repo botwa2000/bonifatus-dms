@@ -14,9 +14,12 @@
     "test:release": "node test/release-check.js --exe dist/win-unpacked/BoniDMS.exe",
     "dist": "electron-builder --win --x64 --publish never",
     "icon": "node scripts/make-icon.js",
-    "setup": "install-electron && node scripts/vendor.js",
+    "setup": "install-electron && node scripts/vendor.js && node scripts/build-hello.js",
     "dist:store": "electron-builder --win appx --x64 --publish never",
-    "notices": "node scripts/notices.js"
+    "notices": "node scripts/notices.js",
+    "build:hello": "node scripts/build-hello.js",
+    "predist": "node scripts/build-hello.js",
+    "predist:store": "node scripts/build-hello.js"
   },
   "dependencies": {
     "better-sqlite3-multiple-ciphers": "13.2.0"
@@ -125,6 +128,10 @@
       {
         "from": "THIRD-PARTY-NOTICES.txt",
         "to": "THIRD-PARTY-NOTICES.txt"
+      },
+      {
+        "from": "native/hello/build/BoniDMSHello.exe",
+        "to": "BoniDMSHello.exe"
       }
     ],
     "afterAllArtifactBuild": "scripts/test-store-package.js"

@@ -19,3 +19,6 @@ drive-service-key.json
 
 # Store packages downloaded for upload (scripts/get-store-package.ps1)
 /packages/
+
+# Windows Hello helper, compiled by scripts/build-hello.js
+/native/hello/build/

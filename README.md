@@ -65,7 +65,7 @@ The vault is in `%USERPROFILE%\BoniDMS vault`, or in the folder you chose when y
 
 ## Security
 
-AES-256-GCM for files, SQLCipher for the index, scrypt for the password. Documents are opened only in sandboxed processes without any access to your files, the vault or the network. [SECURITY.md](SECURITY.md) has the threat list, the design and, just as important, the limits. On first start BoniDMS can suggest a strong master password for your password manager; right-click in any text field to paste.
+AES-256-GCM for files, SQLCipher for the index, scrypt for the password. Documents are opened only in sandboxed processes without any access to your files, the vault or the network. [SECURITY.md](SECURITY.md) has the threat list, the design and, just as important, the limits. On first start BoniDMS can suggest a strong master password for your password manager; right-click in any text field to paste. On PCs with Windows Hello you can unlock with your fingerprint, face or Windows PIN (Settings → Security); the master password is still asked every 14 days.
 
 ## Development
 
@@ -73,7 +73,7 @@ Needs Node.js 22+ and Windows.
 
 ```bash
 npm ci                 # exact versions
-npm run setup          # fetch Electron (checksum verified), copy the bundled libraries
+npm run setup          # fetch Electron (checksum verified), copy the bundled libraries, build the Windows Hello helper (needs the Windows SDK)
 npm start              # run the app
 npm test               # unit tests
 npm run test:e2e       # the whole app, like a user
@@ -100,6 +100,7 @@ src/main/              main process: the only part that has keys and disk access
   ipc.js               every request the window can make, each one validated
   security.js          policies, validators, safe file names
   crypto.js  vault.js  keys, encrypted files, password and recovery key
+  hello.js             Windows Hello unlock through native/hello/BoniDMSHello.cs
   db.js  search.js     encrypted index and the search language
   pipeline.js          import → read → fill in → rules
   processor.js         starts and checks the sandboxed document processor
@@ -109,7 +110,8 @@ src/preload/           the two narrow bridges
 src/renderer/          the window (plain HTML, CSS, JavaScript; no framework)
   index.html  js/app.js list.js doc.js pages.js settings.js gate.js
   processor.html  js/processor.js formats.js extract.js   the sandboxed processor
-scripts/               bundle libraries, icon and Store tiles, installation manifest, licence notices
+native/hello/          C# helper for Windows Hello (built by scripts/build-hello.js)
+scripts/               bundle libraries, Windows Hello helper, icon and Store tiles, installation manifest, licence notices
 store/                 Microsoft Store listing texts and screenshots
 test/                  unit, end-to-end, attack, speed, release and installer tests
 ```

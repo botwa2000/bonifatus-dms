@@ -10,6 +10,7 @@ const P = {
   upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',
   link: '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
+  fingerprint: '<path d="M12 11v3a7 7 0 0 1-1 4"/><path d="M8.5 7.5A5 5 0 0 1 17 11v1.5a12 12 0 0 1-.6 3.7"/><path d="M7 11a5 5 0 0 1 .4-2"/><path d="M7 13.5a9 9 0 0 1-1.5 4.5"/><path d="M9.5 11a2.5 2.5 0 0 1 5 0v2a10 10 0 0 1-1.5 5.5"/><path d="M4.5 9.5A8 8 0 0 1 19 7"/>',
   drive: '<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M5 13l3-8h8l3 8M16.5 16.5h.01"/>',
   eye: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',

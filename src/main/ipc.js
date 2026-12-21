@@ -11,6 +11,7 @@ const { VaultError, passwordProblem } = require('./vault');
 const { findBackups, restore, verifyVault } = require('./backup');
 const { checkProgramFiles } = require('./installcheck');
 const { ProcessorError } = require('./processor');
+const hello = require('./hello');
 
 const { v } = sec;
 
@@ -50,6 +51,47 @@ function registerIpc(ctx) {
   };
 
   // ---------- vault ----------
+  // ---------- Windows Hello ----------
+  const helloSlot = () => {
+    const s = prefs.get('hello');
+    return s && s.id === vault.headerId() ? s : null;
+  };
+  const passwordDue = (s) => Date.now() - s.passwordAt > cfg.hello.passwordEveryDays * 864e5;
+  const passwordUsed = () => {
+    const s = prefs.get('hello');
+    if (s) prefs.set('hello', { ...s, passwordAt: Date.now() });
+  };
+  const helloState = async () => {
+    const s = helloSlot();
+    return { available: await hello.isAvailable(), on: !!s, passwordDue: !!s && passwordDue(s), everyDays: cfg.hello.passwordEveryDays };
+  };
+  handle('hello:state', helloState, { open: true });
+  handle('hello:on', async (pw) => {
+    if (!(await hello.isAvailable())) throw new VaultError('hello', 'Windows Hello is not set up on this PC. Set up a fingerprint, face or PIN in Windows Settings → Accounts → Sign-in options.');
+    const password = v.password(pw);
+    await vault.checkPassword(password);
+    const name = hello.keyName(vault.headerId());
+    await hello.create(name);
+    const slot = await vault.helloSlot(password, (challenge) => hello.sign(name, challenge));
+    prefs.set('hello', { ...slot, name, passwordAt: Date.now() });
+    return helloState();
+  });
+  handle('hello:off', async () => {
+    const s = prefs.get('hello');
+    prefs.set('hello', null);
+    if (s) {
+      await hello.remove(s.name);
+      vault.store.log('vault.helloOff');
+    }
+    return helloState();
+  });
+  handle('hello:unlock', async () => {
+    const s = helloSlot();
+    if (!s) throw new VaultError('hello', 'Windows Hello is not turned on for this vault.');
+    if (passwordDue(s)) throw new VaultError('password', `Please enter your master password. BoniDMS asks for it every ${cfg.hello.passwordEveryDays} days, so that you keep it in mind.`);
+    await vault.unlockWithHello(s, (challenge) => hello.sign(s.name, challenge));
+  }, { open: true });
+
   handle('vault:state', () => ({
     exists: vault.exists(), unlocked: vault.unlocked, dir: vault.dir, version: app.getVersion(), programOk: prefs.get('programCheck')?.status !== 'problems',
     minPassword: cfg.crypto.passwordMinLength, choices: cfg.choices, extensions: Object.keys(cfg.fileTypes), soonDays: cfg.reminders.soonDays, trashDays: cfg.trash.days,
@@ -79,8 +121,14 @@ function registerIpc(ctx) {
     return { dir: own, exists: vault.exists() };
   }, { open: true });
   handle('vault:create', (pw) => vault.create(v.password(pw)), { open: true });
-  handle('vault:unlock', (pw) => vault.unlock(v.password(pw)), { open: true });
-  handle('vault:reset', (key, pw) => vault.resetPassword(v.str(key, 100), v.password(pw)), { open: true });
+  handle('vault:unlock', async (pw) => {
+    await vault.unlock(v.password(pw));
+    passwordUsed();
+  }, { open: true });
+  handle('vault:reset', async (key, pw) => {
+    await vault.resetPassword(v.str(key, 100), v.password(pw));
+    passwordUsed();
+  }, { open: true });
   handle('vault:lock', () => vault.lock('manual'));
   handle('vault:changePassword', (a, b) => vault.changePassword(v.password(a), v.password(b)));
   handle('vault:renewRecovery', (pw) => vault.renewRecoveryKey(v.password(pw)));

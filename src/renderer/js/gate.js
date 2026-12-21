@@ -88,9 +88,13 @@ function watchStrength(input) {
 }
 export const passwordParts = { strengthBar, watchStrength };
 
-function unlock() {
+async function unlock() {
+  const hello = await call('hello:state').catch(() => ({}));
+  const useHello = hello.available && hello.on && !hello.passwordDue;
   show(`<h1>Unlock</h1>
-    <form>${pwField('pw', 'Master password', 'current-password')}<p class="err" role="alert"></p><button class="btn-primary" type="submit">Unlock</button></form>
+    ${useHello ? `<button class="btn-primary" type="button" id="g-hello">${icon('fingerprint', 18)}Unlock with Windows Hello</button><p class="muted small center">Fingerprint, face or Windows PIN. Or use your master password:</p>` : ''}
+    ${hello.on && hello.passwordDue ? `<p class="muted small">BoniDMS asks for your master password every ${hello.everyDays} days, so that you keep it in mind. Windows Hello works again afterwards.</p>` : ''}
+    <form>${pwField('pw', 'Master password', 'current-password')}<p class="err" role="alert"></p><button class="${useHello ? 'btn-outline' : 'btn-primary'}" type="submit">Unlock</button></form>
     <div class="gate-links"><button class="link-btn" id="g-forgot">Forgot password?</button><button class="link-btn" id="g-restore">Restore a backup</button></div>`);
   form(async () => {
     await call('vault:unlock', $('#pw').value);
@@ -98,6 +102,25 @@ function unlock() {
   });
   $('#g-forgot').onclick = recover;
   $('#g-restore').onclick = restore;
+  if (!useHello) return;
+  const b = $('#g-hello');
+  const err = $('form .err', gate);
+  const tryHello = async () => {
+    if (b.disabled || !b.isConnected) return;
+    b.disabled = true;
+    err.textContent = '';
+    try {
+      await call('hello:unlock');
+      done();
+    } catch (x) {
+      if (x.code !== 'cancelled') err.textContent = x.message;
+      b.disabled = false;
+    }
+  };
+  b.onclick = tryHello;
+  // Ask at once when BoniDMS is in front; otherwise when the person comes back to it.
+  if (document.hasFocus()) tryHello();
+  else window.addEventListener('focus', tryHello, { once: true });
 }
 
 function create() {

@@ -13,7 +13,7 @@ const out = path.join(tmp, 'out');
 const bak = path.join(tmp, 'backup');
 const watch = path.join(tmp, 'scanner');
 [docs, out, bak, watch].forEach((d) => fs.mkdirSync(d));
-let x = await launch(data);
+let x = await launch(data, { env: { DOCUBOT_TEST_HELLO: '1' } }); // Windows Hello answered by the test stand-in
 let { app, page, call } = x;
 const shot = async (n) => shots && (await page.waitForTimeout(350), page.screenshot({ path: path.join(shots, `${n}.png`) }));
 try {
@@ -241,6 +241,25 @@ try {
   await x.unlock();
   await page.waitForSelector('#app:not([hidden])');
   await check('unlocked again with all documents', async () => (await call('stats')).docs === rows.length + 1, (await call('stats')).docs);
+
+  // Windows Hello (the test stand-in answers instead of a fingerprint reader)
+  await check('Windows Hello needs the right password', async () => (await x.raw('hello:on', 'not the password')).code === 'wrong');
+  await check('Windows Hello can be turned on', async () => (await call('hello:on', PASSWORD)).on === true);
+  await page.click('.sidebar [data-route=settings]');
+  await check('Settings show Windows Hello as on', () => until(async () => (await page.getAttribute('[data-do=hello]', 'aria-checked')) === 'true'));
+  await page.keyboard.press('Control+l');
+  // With BoniDMS in front, the unlock screen asks Windows Hello at once; otherwise its button does.
+  await page.waitForFunction(() => document.querySelector('#g-hello') || !document.querySelector('#app')?.hidden);
+  if (await page.$('#g-hello:not([disabled])')) await page.click('#g-hello').catch(() => {});
+  await page.waitForSelector('#app:not([hidden])');
+  await check('unlocked with Windows Hello', async () => (await call('stats')).docs === rows.length + 1);
+  await check('Windows Hello unlock is in the activity log', async () => (await call('activity:list', null)).some((a) => a.action === 'vault.unlocked' && /Hello/.test(a.detail || '')), (await call('activity:list', null)).slice(0, 3));
+  await check('Windows Hello can be turned off', async () => (await call('hello:off')).on === false);
+  await page.keyboard.press('Control+l');
+  await page.waitForSelector('#gate:not([hidden]) #pw');
+  await check('without Windows Hello the password is asked', async () => !(await page.$('#g-hello')));
+  await x.unlock();
+  await page.waitForSelector('#app:not([hidden])');
   await call('settings:set', { theme: 'dark' });
   await page.reload();
   await page.waitForSelector('.tiles');

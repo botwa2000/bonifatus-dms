@@ -7,7 +7,7 @@ const page = $('#view-page');
 const ACTIONS = {
   'doc.added': 'Added', 'doc.version': 'New version', 'doc.versionRestored': 'Version restored', 'doc.trashed': 'Moved to trash', 'doc.restored': 'Restored from trash', 'doc.purged': 'Deleted for good',
   'doc.exported': 'Exported', 'doc.printed': 'Printed', 'doc.opened': 'Opened', 'vault.created': 'Vault created', 'vault.unlocked': 'Unlocked', 'vault.locked': 'Locked', 'vault.passwordChanged': 'Password changed',
-  'vault.passwordReset': 'Password reset with recovery key', 'vault.recoveryRenewed': 'New recovery key', 'vault.exported': 'Everything exported', 'vault.backup': 'Backup', 'vault.restored': 'Backup restored', 'vault.checked': 'Vault checked',
+  'vault.passwordReset': 'Password reset with recovery key', 'vault.recoveryRenewed': 'New recovery key', 'vault.helloOn': 'Windows Hello turned on', 'vault.helloOff': 'Windows Hello turned off', 'vault.exported': 'Everything exported', 'vault.backup': 'Backup', 'vault.restored': 'Backup restored', 'vault.checked': 'Vault checked',
   'watch.added': 'Watched folder added', 'list.exported': 'List exported', 'settings.security': 'Security setting changed',
 };
 export const actionName = (a) => ACTIONS[a] || a;
