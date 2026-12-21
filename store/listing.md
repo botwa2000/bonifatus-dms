@@ -50,7 +50,7 @@ document management, paperless, document archive, encrypted documents, scan orga
 
 ## What's new
 
-First version in the Microsoft Store.
+Leave empty for the first submission (Partner Center asks for that). From 1.0.1 on: what changed.
 
 ## Why the app needs runFullTrust
 
@@ -58,4 +58,10 @@ BoniDMS is a desktop app built with Electron. It needs full trust to run as a de
 
 ## Notes for certification
 
-No account and no internet connection are needed. On first start, enter the same password of at least 12 characters twice (for example "certification test 2026") and click "Create vault". When the recovery key is shown, tick "I have stored the recovery key in a safe place" and click "Open BoniDMS". Click "Add documents" and choose any PDF, image or Office file; BoniDMS encrypts it, reads its text and shows it in the Inbox. Try the search box at the top. The app makes no network requests. Its encrypted vault is created in %USERPROFILE%\BoniDMS vault.
+Entered on Partner Center → Additional Testing Information. That page asks for no credentials, so no example password is given.
+
+No account, sign-in or internet connection is needed. On first start, choose any new password of at least 12 characters, enter it twice and click "Create vault". When the recovery key is shown, tick "I have stored the recovery key in a safe place" and click "Open BoniDMS". Click "Add documents" and choose any PDF, image or Office file; BoniDMS encrypts it, reads its text and shows it in the Inbox. Try the search box at the top. The app makes no network requests. Its encrypted vault is created in %USERPROFILE%\BoniDMS vault, outside the package data, so uninstalling never deletes the user's documents. runFullTrust is needed because BoniDMS is an Electron desktop app that reads documents and watched folders the user chooses on any drive and keeps the vault in a user-chosen folder.
+
+## Other listing fields
+
+Copyright and trademark info: Copyright © 2026 Bonifatus. Developed by: Bonifatus.
