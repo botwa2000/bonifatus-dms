@@ -1,5 +1,5 @@
 // Everything before the vault is open: first start, unlocking, recovery, restoring a backup.
-import { $, call, esc, fillIcons, formatTime, on, toast } from './util.js';
+import { $, $$, call, esc, fillIcons, formatTime, on, toast } from './util.js';
 import { icon } from './icons.js';
 
 const gate = $('#gate');
@@ -39,10 +39,41 @@ function form(run) {
   };
 }
 
-const strengthBar = '<div class="strength"><div class="bar"><div class="bar-fill"></div></div><span></span></div>';
+const strengthBar = `<div class="strength"><div class="bar"><div class="bar-fill"></div></div><span></span></div>
+  <div class="pw-tools"><button type="button" class="link-btn" data-pw="suggest">Suggest a strong password</button><button type="button" class="link-btn" data-pw="show">Show</button><button type="button" class="link-btn" data-pw="copy" hidden>Copy</button></div>`;
+
+const newPwFields = (box) => $$('input[autocomplete=new-password]', box);
+
+/** Fills every new-password field next to `input` with a random password and shows it. */
+export async function suggestPassword(input) {
+  const box = input.closest('form, dialog') || gate;
+  const pw = await call('vault:suggestPassword');
+  for (const f of newPwFields(box)) {
+    f.value = pw;
+    f.type = 'text';
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  const showBtn = $('[data-pw=show]', box);
+  if (showBtn) showBtn.textContent = 'Hide';
+  toast('Strong password filled in. Copy it into your password manager before you continue.', { long: true });
+}
+
 function watchStrength(input) {
-  const bar = $('.strength .bar-fill', gate) || $('#dlg .strength .bar-fill');
+  const box = input.closest('form, dialog') || gate;
+  const bar = $('.strength .bar-fill', box);
   const note = bar.parentElement.nextElementSibling;
+  const copyBtn = $('[data-pw=copy]', box);
+  $('[data-pw=suggest]', box).onclick = () => suggestPassword(input).catch((e) => toast(e.message));
+  $('[data-pw=show]', box).onclick = (e) => {
+    const hidden = newPwFields(box)[0].type === 'password';
+    for (const f of newPwFields(box)) f.type = hidden ? 'text' : 'password';
+    e.currentTarget.textContent = hidden ? 'Hide' : 'Show';
+  };
+  copyBtn.onclick = async () => {
+    const s = await call('clipboard:writeSecret', input.value).catch((e) => toast(e.message));
+    if (s) toast(`Copied. BoniDMS clears the clipboard in ${s} seconds.`);
+  };
+  input.addEventListener('input', () => (copyBtn.hidden = !input.value));
   input.addEventListener('input', async () => {
     const pw = input.value;
     const problem = pw ? await call('vault:checkPassword', pw) : '';
@@ -73,7 +104,7 @@ function create() {
   show(`<h1>Set up your vault</h1>
     <p class="muted">All documents are encrypted with a master password that only you know. Nothing is ever sent over the internet.</p>
     <form>${pwField('pw', 'Master password', 'new-password')}${strengthBar}${pwField('pw2', 'Repeat password', 'new-password')}
-      <p class="muted small">Tip: four or five random words are strong and easy to remember.</p>
+      <p class="muted small">Tip: let BoniDMS suggest a strong password and keep it in your password manager, or use four or five random words you can remember.</p>
       <p class="err" role="alert"></p><button class="btn-primary" type="submit">Create vault</button></form>
     <p class="muted small">Stored in <span id="g-dir">${esc(state.dir)}</span> <button class="link-btn" id="g-choose">Change…</button></p>
     <div class="gate-links"><button class="link-btn" id="g-restore">I have a backup</button></div>`);

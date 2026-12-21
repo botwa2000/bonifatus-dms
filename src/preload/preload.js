@@ -11,7 +11,8 @@ const CHANNELS = [
   'names:list', 'names:add', 'names:rename', 'names:remove', 'types:words', 'folders:list', 'folders:add', 'folders:rename', 'folders:move', 'folders:remove',
   'searches:list', 'searches:save', 'searches:remove', 'rules:list', 'rules:save', 'rules:remove', 'stats', 'report',
   'watch:list', 'watch:add', 'watch:after', 'watch:remove', 'export:docs', 'export:csv', 'export:all', 'backup:chooseDir', 'backup:run',
-  'settings:get', 'settings:set', 'activity:list', 'activity:verify', 'clipboard:write', 'app:verify',
+  'settings:get', 'settings:set', 'activity:list', 'activity:verify', 'clipboard:write', 'app:verify', 'app:openText',
+  'vault:suggestPassword', 'clipboard:writeSecret', 'edit:run',
 ];
 const EVENTS = ['changed', 'progress', 'import', 'external', 'backup'];
 

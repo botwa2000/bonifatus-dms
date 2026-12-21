@@ -43,7 +43,7 @@ Report security problems privately through GitHub's **Report a vulnerability** (
 ## What BoniDMS cannot do
 
 - **Malware that runs as you** while BoniDMS is open can read what you see, log your password or copy the memory. No desktop app can prevent that. Keep Windows updated and lock BoniDMS when you don't need it.
-- **Weak passwords.** Encryption is as strong as your master password. Use four or five random words.
+- **Weak passwords.** Encryption is as strong as your master password. BoniDMS can suggest a random one (about 145 bits) to keep in a password manager; otherwise use four or five random words. A suggested password copied with its Copy button is taken off the clipboard again after 30 seconds (`crypto.clipboardClearSeconds`); text fields never offer to copy a password out.
 - **Lost password and lost recovery key** mean lost documents. There is no back door.
 - **Memory**: keys are wiped when locking, but JavaScript cannot guarantee that copies of passwords or text are erased at once, and Windows may write memory to the page file or the hibernation file. Turn on BitLocker or Windows device encryption.
 - **Overwriting on SSDs** is not reliable, because the drive moves data around. Deleted documents were encrypted anyway. The same is not true for exported or temporarily opened copies.

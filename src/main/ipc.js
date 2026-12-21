@@ -3,6 +3,7 @@
 // and, unless marked open, works only while the vault is unlocked.
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { app, BrowserWindow, ipcMain, dialog, shell, clipboard } = require('electron');
 const cfg = require('./config');
 const sec = require('./security');
@@ -53,6 +54,19 @@ function registerIpc(ctx) {
     exists: vault.exists(), unlocked: vault.unlocked, dir: vault.dir, version: app.getVersion(), programOk: prefs.get('programCheck')?.status !== 'problems',
     minPassword: cfg.crypto.passwordMinLength, choices: cfg.choices, extensions: Object.keys(cfg.fileTypes), soonDays: cfg.reminders.soonDays, trashDays: cfg.trash.days,
   }), { open: true });
+  handle('vault:suggestPassword', () => {
+    const { suggestGroups: n, suggestGroupLength: len, suggestAlphabet: abc } = cfg.crypto;
+    return Array.from({ length: n }, () => Array.from({ length: len }, () => abc[crypto.randomInt(abc.length)]).join('')).join('-');
+  }, { open: true });
+  // A password copied for a password manager is taken off the clipboard again after a short while.
+  handle('clipboard:writeSecret', (text) => {
+    const secret = v.str(text, cfg.crypto.passwordMaxLength);
+    clipboard.writeText(secret);
+    setTimeout(() => clipboard.readText() === secret && clipboard.clear(), cfg.crypto.clipboardClearSeconds * 1000).unref();
+    return cfg.crypto.clipboardClearSeconds;
+  }, { open: true });
+  // Right-click menu in text fields: Chromium does the work, so passwords can be pasted but never copied out.
+  handle('edit:run', (action) => ctx.win.webContents[v.oneOf(action, ['cut', 'copy', 'paste', 'selectAll'])](), { open: true });
   handle('vault:checkPassword', (pw) => passwordProblem(typeof pw === 'string' ? pw.slice(0, 1000) : ''), { open: true });
   handle('vault:chooseDir', async () => {
     if (vault.exists()) throw new VaultError('exists', 'There is already a vault.');

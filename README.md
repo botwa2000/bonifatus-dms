@@ -65,7 +65,7 @@ The vault is in `%USERPROFILE%\BoniDMS vault`, or in the folder you chose when y
 
 ## Security
 
-AES-256-GCM for files, SQLCipher for the index, scrypt for the password. Documents are opened only in sandboxed processes without any access to your files, the vault or the network. [SECURITY.md](SECURITY.md) has the threat list, the design and, just as important, the limits.
+AES-256-GCM for files, SQLCipher for the index, scrypt for the password. Documents are opened only in sandboxed processes without any access to your files, the vault or the network. [SECURITY.md](SECURITY.md) has the threat list, the design and, just as important, the limits. On first start BoniDMS can suggest a strong master password for your password manager; right-click in any text field to paste.
 
 ## Development
 

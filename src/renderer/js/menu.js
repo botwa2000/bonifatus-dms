@@ -1,6 +1,7 @@
 // Small popup menus.
 import { icon } from './icons.js';
-import { esc } from './util.js';
+import { call, esc } from './util.js';
+import { suggestPassword } from './gate.js';
 
 let open = null;
 
@@ -62,3 +63,31 @@ export function showMenu(anchor, items, { dark = false, align = 'left' } = {}) {
   setTimeout(() => document.addEventListener('mousedown', onOutside, true));
   el.querySelector('button:not([disabled])')?.focus();
 }
+
+// Right-click in a text field: cut, copy, paste and select all, as in a browser. Password fields
+// offer only paste (for example from a password manager), and new-password fields a strong suggestion.
+const TEXT_TYPES = ['text', 'search', 'password', 'email', 'url', 'number', 'tel'];
+document.addEventListener('contextmenu', (e) => {
+  if (e.defaultPrevented) return;
+  const f = e.target.closest('input, textarea, [contenteditable=""], [contenteditable=true]');
+  const field = f && (f.tagName !== 'INPUT' || TEXT_TYPES.includes(f.type)) ? f : null;
+  const selected = String(window.getSelection() || '');
+  if (!field && !selected) return;
+  e.preventDefault();
+  const run = (action) => () => {
+    field?.focus();
+    call('edit:run', action);
+  };
+  const at = { x: e.clientX, y: e.clientY };
+  if (!field) return void showMenu(at, [{ label: 'Copy', icon: 'copy', sub: 'Ctrl C', run: run('copy') }]);
+  const secret = field.type === 'password' || field.autocomplete === 'new-password';
+  const editable = !field.readOnly && !field.disabled;
+  const hasSel = field.selectionStart !== undefined && field.selectionStart !== null ? field.selectionStart !== field.selectionEnd : !!selected;
+  const items = [];
+  if (field.autocomplete === 'new-password' && editable) items.push({ label: 'Suggest a strong password', icon: 'key', run: () => suggestPassword(field) }, 'sep');
+  if (!secret && editable) items.push({ label: 'Cut', sub: 'Ctrl X', disabled: !hasSel, run: run('cut') });
+  if (!secret) items.push({ label: 'Copy', icon: 'copy', sub: 'Ctrl C', disabled: !hasSel, run: run('copy') });
+  if (editable) items.push({ label: 'Paste', sub: 'Ctrl V', run: run('paste') });
+  items.push('sep', { label: 'Select all', sub: 'Ctrl A', run: run('selectAll') });
+  showMenu(at, items);
+});

@@ -21,6 +21,18 @@ try {
   await page.waitForSelector('#pw');
   await page.fill('#pw', 'short');
   await check('weak password is explained', () => until(async () => (await page.textContent('.strength span')).length > 5));
+  await page.click('#pw', { button: 'right' });
+  const pwMenu = await page.$$eval('.menu [role=menuitem] span', (s) => s.map((x) => x.textContent));
+  await check('password field menu: suggest and paste, no copy', pwMenu.includes('Suggest a strong password') && pwMenu.includes('Paste') && !pwMenu.includes('Copy'), pwMenu);
+  await page.click('.menu [role=menuitem]:has-text("Suggest a strong password")');
+  await check('suggested password fills both fields and passes the rules', () =>
+    until(async () => {
+      const [a, b] = [await page.inputValue('#pw'), await page.inputValue('#pw2')];
+      return a.length >= 25 && a === b && !(await call('vault:checkPassword', a));
+    }));
+  await check('suggestions differ', (await call('vault:suggestPassword')) !== (await call('vault:suggestPassword')));
+  await page.click('#pw', { button: 'right' });
+  await page.click('.menu [role=menuitem]:has-text("Paste")');
   await page.fill('#pw', PASSWORD);
   await shot('01-setup');
   const key = await x.create();
@@ -168,6 +180,8 @@ try {
     await page.waitForSelector(`${sel} >> visible=true`);
     await shot(`12-${route}`);
   }
+  const openTextErr = await call('app:openText', 'nothing.txt').then(() => 'opened', (e) => e.message);
+  await check('Privacy and Licences buttons reach the app', /invalid/i.test(openTextErr), openTextErr);
   await page.click('[data-do=rules]');
   await page.click('[data-edit]');
   await page.waitForSelector('#dlg .cond');

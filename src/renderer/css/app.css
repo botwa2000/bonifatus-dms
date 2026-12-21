@@ -29,6 +29,8 @@ textarea { font: inherit; color: inherit; }
 .strength .bar-fill.low { background: var(--danger); }
 .strength .bar-fill.mid { background: #C9822B; }
 .strength .bar-fill.high { background: #2E9E64; }
+.pw-tools { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: -6px; }
+.pw-tools .link-btn { padding: 2px 0; }
 .recovery { padding: 16px; border-radius: 12px; background: var(--surface-2); border: 1px dashed var(--line-strong); font: 600 17px/1.7 ui-monospace, Consolas, monospace; text-align: center; letter-spacing: 0.04em; user-select: text; }
 .warn { padding: 12px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--warn-text); font-size: 13px; line-height: 1.45; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; }

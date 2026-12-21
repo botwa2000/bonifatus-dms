@@ -8,7 +8,11 @@
     "passwordMaxLength": 256,
     "unlockDelayAfter": 3,
     "unlockDelayBaseMs": 2000,
-    "unlockDelayMaxMs": 60000
+    "unlockDelayMaxMs": 60000,
+    "suggestGroups": 5,
+    "suggestGroupLength": 5,
+    "suggestAlphabet": "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789",
+    "clipboardClearSeconds": 30
   },
   "limits": {
     "importFileBytes": 1073741824,
