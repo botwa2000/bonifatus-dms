@@ -102,7 +102,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.01em; }
   overflow-y: auto;
 }
 .main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; position: relative; }
-.body { flex: 1 1 auto; display: flex; min-height: 0; }
+.body { flex: 1 1 auto; display: flex; min-height: 0; position: relative; }
 .view { flex: 1 1 auto; min-width: 0; display: flex; position: relative; }
 
 /* ---------- sidebar ---------- */
