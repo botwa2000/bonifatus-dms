@@ -16,7 +16,7 @@ Internal names stay as they were so data and tests keep working: app ID `com.doc
 - The vault must never be inside AppData: the Store version's AppData is private to the package and Windows deletes it on uninstall.
   Default `%USERPROFILE%\BoniDMS vault` (`vault.dirName` in src/config/app.json). Copies for "Open in app" go to `<vault>\open`, because other programs can't see a Store app's AppData.
 - Fetch a package for upload: `.\scripts\get-store-package.ps1` (into `packages\<version>\`, gitignored, with build.txt).
-  Check it: `pwsh -NoProfile -File "C:\Users\Alexa\OneDrive\Documents\Biz\pdfBot\packages\validate-msix.ps1" <path.msix>` must say "RESULT: valid for Partner Center upload"; delete the `%TEMP%\msix-check-*` copy it leaves.
+  Check it: `pwsh -NoProfile -File "%USERPROFILE%\OneDrive\Documents\Biz\pdfBot\packages\validate-msix.ps1" <path.msix>` must say "RESULT: valid for Partner Center upload"; delete the `%TEMP%\msix-check-*` copy it leaves.
 - Building the `.msix` locally: set `ELECTRON_BUILDER_WINDOWS_KITS_PATH='C:\Program Files (x86)\Windows Kits\10\bin\10.0.19041.0\x64'` (bundled makepri fails here), then `npm run dist:store`. Build it after `npm run dist`, not in the same run (both write the install manifest).
 - Listing texts in `store/listing.md`, screenshots in `store/screenshots/` (`node test/store-shots.mjs`, invented documents, no user name).
   `PRIVACY.md` (its GitHub URL is the privacy policy) and `THIRD-PARTY-NOTICES.txt` (`npm run notices`; CI checks it) ship with the app and open from Settings.
