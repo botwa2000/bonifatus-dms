@@ -26,7 +26,7 @@ export async function home(app) {
   const old = !b || Date.now() - Date.parse(b.at) > 8 * 864e5;
   if (!s.docs) {
     render(`<div class="empty"><div class="big">${icon('inbox', 32)}</div><h2>Add your first documents</h2>
-      <p>Drop files or folders anywhere in this window. DocuBot encrypts them, reads their text (also from scans), and fills in date, sender and amount.</p>
+      <p>Drop files or folders anywhere in this window. BoniDMS encrypts them, reads their text (also from scans), and fills in date, sender and amount.</p>
       <button class="btn-primary" data-import="files">${icon('plus', 16)}Choose files…</button><button class="link-btn" data-route="settings">Or watch your scanner’s folder</button></div>`);
   } else {
     render(`${head('Overview')}
@@ -158,7 +158,7 @@ async function editRule(app, rule) {
 export async function rules(app) {
   const list = await call('rules:list');
   render(`${head('Rules', 'Applied to every new document, from top to bottom', `${list.length ? `<button class="btn-outline" data-run>${icon('refresh', 16)}Apply to all documents</button>` : ''}<button class="btn-primary" data-new>${icon('plus', 16)}New rule</button>`)}
-    ${list.length ? `<div class="rows">${list.map((r) => `<div class="row link" data-id="${r.id}"><button class="switch" role="switch" aria-checked="${r.enabled}" aria-label="Rule ${esc(r.name)} active"></button><button class="open" data-edit><span class="t"><b>${esc(r.name)}</b><span>${esc(describe(app, r))}</span></span></button><button class="btn-ghost icon-btn" data-del aria-label="Delete rule ${esc(r.name)}">${icon('trash')}</button></div>`).join('')}</div>` : `<div class="empty"><div class="big">${icon('rules', 32)}</div><h2>Let DocuBot do the filing</h2><p>For example: when the text contains “Stadtwerke”, set the type to Invoice, put it in the folder Home and add the tag electricity.</p></div>`}`);
+    ${list.length ? `<div class="rows">${list.map((r) => `<div class="row link" data-id="${r.id}"><button class="switch" role="switch" aria-checked="${r.enabled}" aria-label="Rule ${esc(r.name)} active"></button><button class="open" data-edit><span class="t"><b>${esc(r.name)}</b><span>${esc(describe(app, r))}</span></span></button><button class="btn-ghost icon-btn" data-del aria-label="Delete rule ${esc(r.name)}">${icon('trash')}</button></div>`).join('')}</div>` : `<div class="empty"><div class="big">${icon('rules', 32)}</div><h2>Let BoniDMS do the filing</h2><p>For example: when the text contains “Stadtwerke”, set the type to Invoice, put it in the folder Home and add the tag electricity.</p></div>`}`);
   page.onclick = async (e) => {
     const b = e.target.closest('button');
     const r = list.find((x) => x.id === Number(b?.closest('[data-id]')?.dataset.id));
@@ -189,7 +189,7 @@ export async function activity() {
     const b = e.target.closest('button');
     if (b?.dataset.check !== undefined) {
       const r = await attempt(() => call('activity:verify'));
-      if (r) toast(r.ok ? `The log is complete and unchanged (${plural(r.entries, 'entry', 'entries')}).` : 'The log was changed outside DocuBot!', { long: true });
+      if (r) toast(r.ok ? `The log is complete and unchanged (${plural(r.entries, 'entry', 'entries')}).` : 'The log was changed outside BoniDMS!', { long: true });
     } else if (b?.dataset.more !== undefined) {
       const more = await call('activity:list', list.at(-1).id);
       list = more;

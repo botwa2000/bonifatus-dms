@@ -1,14 +1,16 @@
-# DocuBot
+# BoniDMS
 
-A private, encrypted document archive for Windows. Add your letters, invoices, contracts and scans. DocuBot encrypts them, reads their text, works out sender, date and amount, and finds any of them again in a moment. Everything stays on your PC: no account, no cloud, no internet.
+A private, encrypted document archive for Windows. Add your letters, invoices, contracts and scans. BoniDMS encrypts them, reads their text, works out sender, date and amount, and finds any of them again in a moment. Everything stays on your PC: no account, no cloud, no internet.
 
-DocuBot belongs to the same family as PDFBot and PhotoBot and looks and works like them.
+BoniDMS belongs to the same family as PDFBot and PhotoBot and looks and works like them.
 
 ## Install
 
-1. Download **DocuBot-Setup-x.y.z.exe** from [**Releases**](../../releases), or build it yourself (see below).
-2. Run it. DocuBot isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**. Compare the file's hash with `SHA256SUMS.txt` first (PowerShell: `Get-FileHash .\DocuBot-Setup-*.exe`).
-3. Start DocuBot, choose a master password and **store the recovery key outside this PC**. Without password and recovery key nobody can open your documents, and nobody can reset them.
+Get **BoniDMS** from the [Microsoft Store](https://apps.microsoft.com/detail/9MXB42P6P5V9) (signed by Microsoft, updates itself), or use the installer:
+
+1. Download **BoniDMS-Setup-x.y.z.exe** from [**Releases**](../../releases), or build it yourself (see below).
+2. Run it. BoniDMS isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**. Compare the file's hash with `SHA256SUMS.txt` first (PowerShell: `Get-FileHash .\BoniDMS-Setup-*.exe`).
+3. Start BoniDMS, choose a master password and **store the recovery key outside this PC**. Without password and recovery key nobody can open your documents, and nobody can reset them.
 4. In **Settings → Backup**, choose a folder on another drive.
 
 ## Features
@@ -51,7 +53,7 @@ DocuBot belongs to the same family as PDFBot and PhotoBot and looks and works li
 
 **Files**: PDF, JPG, PNG, WEBP, GIF, BMP, TIFF, Word, Excel, PowerPoint, OpenDocument, RTF, HTML, TXT, MD, CSV, XML, JSON, EML. HEIC, DOC, XLS, PPT and MSG are stored safely and open in their own program, but have no preview or text search.
 
-**Not included**: direct control of a scanner (let the scanner save to a watched folder), several users or sync between devices, fetching mail from an account, code signing. DocuBot makes no claim to meet tax or archiving law such as the German GoBD; ask your tax adviser before you throw away originals.
+**Not included**: direct control of a scanner (let the scanner save to a watched folder), several users or sync between devices, fetching mail from an account, code signing. BoniDMS makes no claim to meet tax or archiving law such as the German GoBD; ask your tax adviser before you throw away originals.
 
 ### Keyboard
 
@@ -59,7 +61,7 @@ DocuBot belongs to the same family as PDFBot and PhotoBot and looks and works li
 
 ### Where things are
 
-`%APPDATA%\DocuBot` holds the vault (or the folder you chose), `prefs.json` (theme and window position) and a technical log without names or contents. Uninstalling keeps this folder.
+The vault is in `%USERPROFILE%\BoniDMS vault`, or in the folder you chose when you created it. It is never inside the program's own data folder, so uninstalling never deletes your documents. `prefs.json` (theme, window position, where the vault is) and a technical log without names or contents are in `%APPDATA%\BoniDMS`; the Microsoft Store version keeps them in `%LOCALAPPDATA%\Packages\Bonifatus.BoniDMS_d1qeh94jwjyq6`, which Windows deletes on uninstall. See the [privacy policy](PRIVACY.md).
 
 ## Security
 
@@ -76,8 +78,11 @@ npm start              # run the app
 npm test               # unit tests
 npm run test:e2e       # the whole app, like a user
 npm run test:security  # attacks on the running app
-npm run dist           # build dist/DocuBot-Setup-x.y.z.exe
+npm run dist           # build dist/BoniDMS-Setup-x.y.z.exe
 npm run test:release   # the finished, locked-down exe
+npm run dist:store     # Microsoft Store package (dist/BoniDMS-Store-x.y.z.msix)
+npm run notices        # rewrite THIRD-PARTY-NOTICES.txt after changing a library
+node test/store-shots.mjs   # Store screenshots from invented sample documents
 ```
 
 `DOCUBOT_DATA_DIR` starts the app with another data folder, so development never touches your own documents.
@@ -104,7 +109,8 @@ src/preload/           the two narrow bridges
 src/renderer/          the window (plain HTML, CSS, JavaScript; no framework)
   index.html  js/app.js list.js doc.js pages.js settings.js gate.js
   processor.html  js/processor.js formats.js extract.js   the sandboxed processor
-scripts/               bundle libraries, icon, installation manifest
+scripts/               bundle libraries, icon and Store tiles, installation manifest, licence notices
+store/                 Microsoft Store listing texts and screenshots
 test/                  unit, end-to-end, attack, speed, release and installer tests
 ```
 

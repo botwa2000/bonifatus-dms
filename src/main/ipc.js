@@ -21,7 +21,7 @@ function registerIpc(ctx) {
       if (!sec.isTrustedFrame(e.senderFrame, ctx.win?.webContents)) throw new Error('untrusted sender');
       // Expected failures are answers, not exceptions: Electron would print them to the console.
       try {
-        if (!open && !vault.unlocked) throw new VaultError('locked', 'DocuBot is locked.');
+        if (!open && !vault.unlocked) throw new VaultError('locked', 'BoniDMS is locked.');
         return { ok: true, value: await fn(...args) };
       } catch (err) {
         if (err instanceof VaultError) return { ok: false, code: err.code, message: err.message };
@@ -36,7 +36,7 @@ function registerIpc(ctx) {
     const r = await dialog.showOpenDialog(ctx.win, { title, buttonLabel, properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   };
-  const confirm = async (message, detail, button) => (await dialog.showMessageBox(ctx.win, { type: 'warning', buttons: [button, 'Cancel'], defaultId: 1, cancelId: 1, title: 'DocuBot', message, detail })).response === 0;
+  const confirm = async (message, detail, button) => (await dialog.showMessageBox(ctx.win, { type: 'warning', buttons: [button, 'Cancel'], defaultId: 1, cancelId: 1, title: 'BoniDMS', message, detail })).response === 0;
   const changed = (x) => {
     send('changed');
     return x;
@@ -56,10 +56,10 @@ function registerIpc(ctx) {
   handle('vault:checkPassword', (pw) => passwordProblem(typeof pw === 'string' ? pw.slice(0, 1000) : ''), { open: true });
   handle('vault:chooseDir', async () => {
     if (vault.exists()) throw new VaultError('exists', 'There is already a vault.');
-    const dir = await pickFolder('Where should DocuBot keep your documents?', 'Use this folder');
+    const dir = await pickFolder('Where should BoniDMS keep your documents?', 'Use this folder');
     if (!dir) return null;
     if (sec.isUncPath(dir)) throw new VaultError('network', 'Please choose a folder on this PC. Network folders can be used for backups.');
-    const own = path.join(dir, 'DocuBot vault');
+    const own = path.join(dir, cfg.vault.dirName);
     vault.dir = own;
     prefs.set('vaultDir', own);
     return { dir: own, exists: vault.exists() };
@@ -72,22 +72,22 @@ function registerIpc(ctx) {
   handle('vault:renewRecovery', (pw) => vault.renewRecoveryKey(v.password(pw)));
   handle('vault:saveRecovery', async (key) => {
     const k = v.str(key, 40);
-    const r = await dialog.showSaveDialog(ctx.win, { title: 'Save the recovery key', defaultPath: 'DocuBot recovery key.txt', filters: [{ name: 'Text', extensions: ['txt'] }] });
+    const r = await dialog.showSaveDialog(ctx.win, { title: 'Save the recovery key', defaultPath: 'BoniDMS recovery key.txt', filters: [{ name: 'Text', extensions: ['txt'] }] });
     if (r.canceled) return false;
-    await fs.promises.writeFile(r.filePath, `DocuBot recovery key\r\n\r\n${k}\r\n\r\nWith this key anyone who has your vault or a backup can open it.\r\nKeep it away from this PC: print it, or store it in a password manager.\r\n`);
+    await fs.promises.writeFile(r.filePath, `BoniDMS recovery key\r\n\r\n${k}\r\n\r\nWith this key anyone who has your vault or a backup can open it.\r\nKeep it away from this PC: print it, or store it in a password manager.\r\n`);
     return true;
   }, { open: true });
 
   // ---------- restore (only while locked) ----------
   let offered = [];
   handle('restore:find', async () => {
-    const dir = await pickFolder('Choose the folder or drive with your DocuBot backup', 'Search here');
+    const dir = await pickFolder('Choose the folder or drive with your BoniDMS backup', 'Search here');
     if (!dir) return null;
     offered = findBackups(dir);
     return offered.map((b, i) => ({ i, date: b.date }));
   }, { open: true });
   handle('restore:run', async (i, pw) => {
-    if (vault.unlocked) throw new VaultError('unlocked', 'Lock DocuBot first.');
+    if (vault.unlocked) throw new VaultError('unlocked', 'Lock BoniDMS first.');
     const b = offered[v.int(i, 0, Math.max(0, offered.length - 1))];
     if (!b) throw new VaultError('none', 'Choose a backup first.');
     return restore(b, v.password(pw), vault.dir, (p) => send('backup', p)).finally(() => send('backup', null));
@@ -225,7 +225,7 @@ function registerIpc(ctx) {
   handle('watch:add', async () => {
     const dir = await pickFolder('Watch a folder for new documents', 'Watch this folder');
     if (!dir) return null;
-    if (sec.isInside(ctx.dataDir, dir) || sec.isInside(vault.dir, dir) || sec.isInside(dir, vault.dir)) throw new Error("This folder contains DocuBot's own data. Please choose another one.");
+    if (sec.isInside(ctx.dataDir, dir) || sec.isInside(vault.dir, dir) || sec.isInside(dir, vault.dir)) throw new Error("This folder contains BoniDMS's own data. Please choose another one.");
     vault.store.addWatched(dir, 'keep');
     vault.store.log('watch.added', null, dir);
     return true;
@@ -247,7 +247,7 @@ function registerIpc(ctx) {
   });
   handle('export:csv', async (filter) => {
     const f = v.filter(filter);
-    const r = await dialog.showSaveDialog(ctx.win, { title: 'Save list', defaultPath: 'DocuBot list.csv', filters: [{ name: 'CSV', extensions: ['csv'] }] });
+    const r = await dialog.showSaveDialog(ctx.win, { title: 'Save list', defaultPath: 'BoniDMS list.csv', filters: [{ name: 'CSV', extensions: ['csv'] }] });
     if (r.canceled) return false;
     await fs.promises.writeFile(r.filePath, exporter.list(f));
     vault.store.log('list.exported');
@@ -298,6 +298,12 @@ function registerIpc(ctx) {
     return r;
   };
   handle('app:verify', verifyProgram);
+  handle('app:openText', async (which) => {
+    const name = v.oneOf(which, ['PRIVACY.txt', 'THIRD-PARTY-NOTICES.txt']);
+    const file = app.isPackaged ? path.join(process.resourcesPath, name) : path.join(__dirname, '..', '..', name.replace('PRIVACY.txt', 'PRIVACY.md'));
+    const err = await shell.openPath(file);
+    if (err) throw new Error(`Windows could not open ${name}: ${err}`);
+  });
   // After an installation or update, and as long as there are problems: check by itself.
   const last = prefs.get('programCheck');
   if (last?.version !== app.getVersion() || last.status !== 'ok') verifyProgram().catch((e) => log(`program check: ${e.message}`));

@@ -1,7 +1,7 @@
 'use strict';
 // Encrypted backups. A backup folder contains only ciphertext, so it can live on a USB drive,
 // a network drive or a cloud folder:
-//   <chosen folder>/DocuBot backup/<vault id>/
+//   <chosen folder>/BoniDMS backup/<vault id>/
 //     vault.json            key slots (password and recovery key still needed)
 //     files/                encrypted documents, copied once
 //     index/<time>.db       encrypted index, one per backup
@@ -74,7 +74,7 @@ class Backup {
 
     let copied = 0;
     for (const [i, blob] of blobs.entries()) {
-      if (this.vault.store !== store) throw new Error('DocuBot was locked during the backup.');
+      if (this.vault.store !== store) throw new Error('BoniDMS was locked during the backup.');
       const to = blobPath(root, blob);
       const from = this.vault.filePath(blob);
       const have = await fs.promises.stat(to).catch(() => null);
@@ -187,7 +187,7 @@ async function verifyVault(vault, onProgress = () => {}) {
     try {
       if ((await vault.hashFile(v.blob)) !== v.sha256) throw new Error('the content changed');
     } catch (e) {
-      if (vault.store !== store) throw new Error('DocuBot was locked during the check.');
+      if (vault.store !== store) throw new Error('BoniDMS was locked during the check.');
       if (store.hasBlob(v.blob)) problems.push(`“${v.title}” (version ${v.n}): ${e.code === 'ENOENT' ? 'the stored file is missing' : e.message}`);
     }
   }

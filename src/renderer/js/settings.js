@@ -14,11 +14,11 @@ export async function settings(app) {
   const [s, watched, st] = await Promise.all([call('settings:get'), call('watch:list'), call('stats')]);
   const { choices } = app.config;
   const days = { 0: 'Only by hand', 1: 'Every day', 7: 'Every week', 30: 'Every month' };
-  page.innerHTML = `<div class="page-head"><h1>Settings</h1><span class="muted small">DocuBot ${esc(app.config.version)}</span></div>
+  page.innerHTML = `<div class="page-head"><h1>Settings</h1><span class="muted small">BoniDMS ${esc(app.config.version)}</span></div>
     ${card('Security', 'shield', `
       ${row('Master password', 'Encrypts everything. Nobody can reset it without your recovery key.', btn('password', 'Change…', 'key'))}
       ${row('Recovery key', 'Create a new one if the old key was lost or seen by someone.', btn('recovery', 'New key…', 'key'))}
-      ${sel('autoLockMinutes', s, 'Lock when not used', 'DocuBot forgets all keys and closes the vault.', choices.autoLockMinutes.map((m) => [m, `After ${plural(m, 'minute')}`]))}
+      ${sel('autoLockMinutes', s, 'Lock when not used', 'BoniDMS forgets all keys and closes the vault.', choices.autoLockMinutes.map((m) => [m, `After ${plural(m, 'minute')}`]))}
       ${sw('lockOnScreenLock', s, 'Lock together with Windows', 'Also locks whenever the PC goes to sleep.')}
       ${sw('hideFromCapture', s, 'Hide from screenshots', 'The window stays black in screenshots, screen sharing and Windows Recall.')}
       ${row('Check the vault', st.lastCheck ? `Last check ${formatTime(st.lastCheck.at)}: ${st.lastCheck.problems.length ? plural(st.lastCheck.problems.length, 'problem') : `${plural(st.lastCheck.files, 'file')}, all fine`}` : 'Reads every document and compares it with its fingerprint.', btn('verify', 'Check now', 'shield'))}
@@ -32,7 +32,7 @@ export async function settings(app) {
       ${row('Last backup', st.lastBackup ? `${formatTime(st.lastBackup.at)}, ${plural(st.lastBackup.files, 'file')}` : 'Never', btn('backup', 'Back up now', 'save'))}
       ${row('Export everything', 'A normal folder with all documents, a list and all details. Not encrypted!', btn('exportAll', 'Export…', 'download'))}`)}
     ${card('Adding documents', 'inbox', `
-      <p class="small">Watched folders: new documents there (from a scanner or your downloads) are added by themselves while DocuBot is unlocked.</p>
+      <p class="small">Watched folders: new documents there (from a scanner or your downloads) are added by themselves while BoniDMS is unlocked.</p>
       ${watched.map((w) => `<div class="set-row" data-watch="${w.id}"><div class="t"><b>${esc(w.path)}</b>${w.offline ? '<span class="danger-text">Not available</span>' : ''}</div><select data-after aria-label="After adding"><option value="keep">Keep the original</option><option value="trash" ${w.after === 'trash' ? 'selected' : ''}>Move the original to the Recycle Bin</option></select><button class="btn-ghost icon-btn" data-unwatch aria-label="Stop watching">${icon('x', 16)}</button></div>`).join('')}
       <div class="set-row">${btn('watch', 'Watch a folder…', 'plus')}</div>
       ${sw('autoFill', s, 'Fill in details', 'Finds date, sender, amount, type and due date in new documents and learns from the ones you filed.')}
@@ -45,7 +45,8 @@ export async function settings(app) {
     ${card('Appearance and export', 'settings', `
       ${sel('theme', s, 'Theme', '', [['system', 'Same as Windows'], ['light', 'Light'], ['dark', 'Dark']])}
       ${row('File names when exporting', 'Possible parts: {date} {year} {title} {correspondent} {type} {folder} {ref} {id}', `<input type="text" data-text="exportPattern" value="${esc(s.exportPattern)}" maxlength="120" style="width:280px" aria-label="File names when exporting">`)}`)}
-    <div class="note">${icon('lock', 18)}<span>DocuBot works without internet. It has no account, no cloud and no telemetry. Your vault: ${esc(app.config.dir)}</span></div>`;
+    <div class="note">${icon('lock', 18)}<span>BoniDMS works without internet. It has no account, no cloud and no telemetry. Your vault: ${esc(app.config.dir)}</span></div>
+    <div class="note"><span>BoniDMS ${esc(app.config.version)} by Bonifatus.</span><button class="btn-outline btn-sm" data-open-text="PRIVACY.txt">Privacy</button><button class="btn-outline btn-sm" data-open-text="THIRD-PARTY-NOTICES.txt">Licences</button></div>`;
   fillIcons(page);
 
   const again = async () => {
@@ -67,7 +68,7 @@ export async function settings(app) {
       await set({ [k]: typeof was === 'number' ? Number(t.value) : typeof was === 'boolean' ? t.value === 'true' : t.value });
     } else if (t.dataset.text) await set({ [t.dataset.text]: t.value });
     else if (t.dataset.after !== undefined) {
-      if (t.value === 'trash' && !(await confirmBox('Move originals to the Recycle Bin?', 'Each file is removed from this folder after DocuBot has stored it and read it back without differences.', 'Yes, move them', false))) return again();
+      if (t.value === 'trash' && !(await confirmBox('Move originals to the Recycle Bin?', 'Each file is removed from this folder after BoniDMS has stored it and read it back without differences.', 'Yes, move them', false))) return again();
       await attempt(() => call('watch:after', Number(t.closest('[data-watch]').dataset.watch), t.value));
     }
     return undefined;
@@ -75,6 +76,7 @@ export async function settings(app) {
   page.onclick = async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.openText) return void attempt(() => call('app:openText', b.dataset.openText));
     if (b.dataset.switch) return void set({ [b.dataset.switch]: !s[b.dataset.switch] });
     if (b.dataset.lang) {
       const l = s.ocrLangs.includes(b.dataset.lang) ? s.ocrLangs.filter((x) => x !== b.dataset.lang) : [...s.ocrLangs, b.dataset.lang];
@@ -127,7 +129,7 @@ const actions = {
     const r = await call('app:verify');
     if (r.status === 'skipped') toast(`Not checked: ${r.reason}.`, { long: true });
     else if (r.status === 'ok') toast(`All ${r.files} program files are original.`, { long: true });
-    else await dialog({ title: 'The program files differ', body: `<p>${esc(r.reason || 'Please download DocuBot again and reinstall it. Your documents stay.')}</p><p class="muted small">${['changed', 'missing', 'extra'].filter((k) => r[k].length).map((k) => `${k}: ${esc(r[k].slice(0, 8).join(', '))}`).join('<br>')}</p>`, ok: 'Close', cancel: null });
+    else await dialog({ title: 'The program files differ', body: `<p>${esc(r.reason || 'Please download BoniDMS again and reinstall it. Your documents stay.')}</p><p class="muted small">${['changed', 'missing', 'extra'].filter((k) => r[k].length).map((k) => `${k}: ${esc(r[k].slice(0, 8).join(', '))}`).join('<br>')}</p>`, ok: 'Close', cancel: null });
   },
   activity: (app) => app.go('activity'),
   rules: (app) => app.go('rules'),

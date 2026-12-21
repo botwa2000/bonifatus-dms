@@ -114,7 +114,7 @@ class Processor {
   async #start() {
     if (this.win) return;
     const win = new BrowserWindow({
-      show: false, width: 800, height: 600, skipTaskbar: true, focusable: false, title: `DocuBot ${this.name}`,
+      show: false, width: 800, height: 600, skipTaskbar: true, focusable: false, title: `BoniDMS ${this.name}`,
       webPreferences: {
         preload: path.join(__dirname, '..', 'preload', 'processor-preload.js'), session: this.session,
         contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, webviewTag: false, spellcheck: false, devTools: false, backgroundThrottling: false,

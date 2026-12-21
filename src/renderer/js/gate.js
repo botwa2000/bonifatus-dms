@@ -6,7 +6,7 @@ const gate = $('#gate');
 let state;
 let opened;
 
-const brand = `<div class="brand"><span class="brand-mark">${icon('logo', 20)}</span><span>DocuBot</span></div>`;
+const brand = `<div class="brand"><span class="brand-mark">${icon('logo', 20)}</span><span>BoniDMS</span></div>`;
 const pwField = (id, label, auto) => `<label class="field"><span>${label}</span><input id="${id}" type="password" autocomplete="${auto}" maxlength="256" required></label>`;
 
 function show(html) {
@@ -100,7 +100,7 @@ function showRecovery(key) {
     <div class="gate-links"><button class="btn-outline" id="g-save"><span data-icon="save" data-size="16"></span>Save as file</button></div>
     <div class="warn">Print it or keep it in a password manager, not on this PC. It is shown only now.</div>
     <form><label class="check"><input type="checkbox" id="g-ok" required><span>I have stored the recovery key in a safe place.</span></label><p class="err"></p>
-    <button class="btn-primary" type="submit">Open DocuBot</button></form>`);
+    <button class="btn-primary" type="submit">Open BoniDMS</button></form>`);
   $('#g-key').textContent = key;
   $('#g-save').onclick = async () => (await call('vault:saveRecovery', key).catch((e) => toast(e.message))) && toast('Saved');
   form(async () => done());
@@ -125,7 +125,7 @@ function recover() {
 
 async function restore() {
   show(`<h1>Restore a backup</h1>
-    <p class="muted">Choose the folder or drive that holds your DocuBot backup.${state.exists ? ' Your current vault is kept in a separate folder next to the restored one.' : ''}</p>
+    <p class="muted">Choose the folder or drive that holds your BoniDMS backup.${state.exists ? ' Your current vault is kept in a separate folder next to the restored one.' : ''}</p>
     <button class="btn-outline" id="g-find"><span data-icon="drive"></span>Choose folder…</button>
     <form hidden><label class="field"><span>Backup from</span><select id="g-which"></select></label>${pwField('pw', 'Master password of this backup', 'current-password')}
       <p class="err" role="alert"></p><button class="btn-primary" type="submit">Restore</button></form>
@@ -134,7 +134,7 @@ async function restore() {
   $('#g-find').onclick = async () => {
     const found = await call('restore:find').catch((e) => toast(e.message));
     if (!found) return;
-    if (!found.length) return void toast('No DocuBot backup found in this folder.');
+    if (!found.length) return void toast('No BoniDMS backup found in this folder.');
     $('#g-which').innerHTML = found.map((b) => `<option value="${b.i}">${esc(formatTime(b.date))}</option>`).join('');
     $('form', gate).hidden = false;
     $('#pw').focus();

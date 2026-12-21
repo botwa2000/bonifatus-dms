@@ -15,7 +15,7 @@ function load() {
   const file = path.join(pkg, 'prebuilds', name).replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
   const want = require('../config/native-hashes.json')[name];
   const got = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-  if (!want || want !== got) throw Object.assign(new Error('The database component was modified. Please reinstall DocuBot from a trusted download.'), { code: 'DRIVER' });
+  if (!want || want !== got) throw Object.assign(new Error('The database component was modified. Please reinstall BoniDMS from a trusted download.'), { code: 'DRIVER' });
   Database = require('better-sqlite3-multiple-ciphers');
   binding = file;
 }

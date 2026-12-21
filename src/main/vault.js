@@ -272,7 +272,7 @@ class Vault extends EventEmitter {
 
   // ---------- encrypted files ----------
   #filesKey() {
-    if (!this.keys) throw new VaultError('locked', 'DocuBot is locked.');
+    if (!this.keys) throw new VaultError('locked', 'BoniDMS is locked.');
     // A copy: locking wipes the original, and each operation finishes or fails on its own.
     return Buffer.from(this.keys.files);
   }

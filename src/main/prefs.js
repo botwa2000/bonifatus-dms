@@ -1,5 +1,5 @@
 'use strict';
-// The few things DocuBot must know before the vault is open. Not encrypted, so nothing private
+// The few things BoniDMS must know before the vault is open. Not encrypted, so nothing private
 // goes in here: theme, window position, vault folder, result of the last program check.
 const fs = require('fs');
 const path = require('path');

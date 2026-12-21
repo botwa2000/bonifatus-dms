@@ -103,7 +103,7 @@ class Store {
 
   migrate() {
     const have = this.db.pragma('user_version', { simple: true });
-    if (have > SCHEMA.length) throw new Error('made by a newer version of DocuBot');
+    if (have > SCHEMA.length) throw new Error('made by a newer version of BoniDMS');
     for (let i = have; i < SCHEMA.length; i++) {
       this.tx(() => {
         this.db.exec(SCHEMA[i]);
@@ -576,7 +576,7 @@ class Store {
     if (q !== 'ok') problems.push(`Index: ${q.slice(0, 300)}`);
     const fk = this.db.pragma('foreign_key_check').length;
     if (fk) problems.push(`Index: ${fk} broken links`);
-    if (!this.verifyActivity().ok) problems.push('The activity log was changed outside DocuBot.');
+    if (!this.verifyActivity().ok) problems.push('The activity log was changed outside BoniDMS.');
     return problems;
   }
 }

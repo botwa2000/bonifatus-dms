@@ -3,7 +3,7 @@
 //  2. it cannot be used as a Node.js interpreter or with NODE_OPTIONS,
 //  3. leftover and modified files are reported,
 //  4. a modified app.asar is refused (ASAR integrity).
-// Usage: node test/release-check.js --exe dist/win-unpacked/DocuBot.exe
+// Usage: node test/release-check.js --exe dist/win-unpacked/BoniDMS.exe
 const { spawn, spawnSync } = require('child_process');
 const assert = require('assert/strict');
 const fs = require('fs');

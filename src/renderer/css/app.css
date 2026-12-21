@@ -1,4 +1,4 @@
-/* DocuBot's own parts, on top of the shared design system in base.css. */
+/* BoniDMS's own parts, on top of the shared design system in base.css. */
 .nav-open { justify-content: center; flex: none; }
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .sidebar, .doc-pages, .side-body { scrollbar-gutter: stable; }

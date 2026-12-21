@@ -367,7 +367,7 @@ export class DocView {
       toast('Preparing pages…');
       await attempt(() => call('docs:print', doc.id));
     } else if (a === 'external') {
-      if (await attempt(async () => (await call('docs:openExternal', doc.id, this.version), true))) toast('Opened as a temporary copy. It is deleted when DocuBot locks or closes.', { long: true });
+      if (await attempt(async () => (await call('docs:openExternal', doc.id, this.version), true))) toast('Opened as a temporary copy. It is deleted when BoniDMS locks or closes.', { long: true });
     } else if (a === 'file') {
       await this.flush();
       const last = !app.step(1, true);

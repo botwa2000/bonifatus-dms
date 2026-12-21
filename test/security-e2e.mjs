@@ -223,7 +223,7 @@ try {
     for (const f of fs.readdirSync(data, { recursive: true })) {
       const own = f.startsWith('vault'); // Chromium keeps a few empty databases of its own elsewhere
       const p = path.join(data, f);
-      if (f.startsWith('open') || !fs.statSync(p).isFile()) continue;
+      if (f.startsWith(path.join('vault', 'open')) || !fs.statSync(p).isFile()) continue;
       let b;
       try {
         b = fs.readFileSync(p);
@@ -244,7 +244,7 @@ try {
     globalThis.idleSeconds = 0;
   });
   await check('nothing readable on the disk when locked', grep(words).length === 0, grep(words));
-  await check('readable copies are deleted when locking', () => until(() => !fs.existsSync(path.join(data, 'open')), 5000));
+  await check('readable copies are deleted when locking', () => until(() => !fs.existsSync(path.join(data, 'vault', 'open')), 5000));
   await page.waitForSelector('#pw');
   await check('the window forgot everything', await page.evaluate(() => !document.documentElement.innerHTML.includes('Quittenbaum')));
   for (let i = 0; i < 4; i++) await raw('vault:unlock', `wrong password ${i}`);

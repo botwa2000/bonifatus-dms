@@ -81,7 +81,7 @@ class Pipeline extends EventEmitter {
     const { files, skipped } = await this.#collect(paths);
     const res = { added: [], duplicates: [], skipped };
     for (const [i, { file, rel }] of files.entries()) {
-      if (!this.vault.unlocked) throw new Error('DocuBot was locked during the import.');
+      if (!this.vault.unlocked) throw new Error('BoniDMS was locked during the import.');
       this.emit('import', { done: i, total: files.length });
       let target = folderId;
       if (keepFolders) for (const name of rel) target = this.vault.store.addFolder(sec.safeFileName(name, 80), target);
@@ -131,7 +131,7 @@ class Pipeline extends EventEmitter {
     const dup = this.vault.store === store ? store.findDuplicate(stored.sha256) : null;
     if (dup || this.vault.store !== store) {
       await this.vault.deleteFile(stored.blob);
-      if (!dup) throw new Error('DocuBot was locked during the import.');
+      if (!dup) throw new Error('BoniDMS was locked during the import.');
       return { duplicate: { name, id: dup.id, title: dup.title, inTrash: !!dup.deletedAt } };
     }
     const title = sec.safeFileName(path.basename(name, path.extname(name)), 250).replace(/_/g, ' ');
@@ -154,7 +154,7 @@ class Pipeline extends EventEmitter {
     const stored = await this.vault.addFile(source, { maxBytes: limits.importFileBytes });
     if (this.vault.store !== store) {
       await this.vault.deleteFile(stored.blob);
-      throw new Error('DocuBot was locked.');
+      throw new Error('BoniDMS was locked.');
     }
     if (store.version(docId).sha256 === stored.sha256) {
       await this.vault.deleteFile(stored.blob);

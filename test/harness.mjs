@@ -1,4 +1,4 @@
-// Starts DocuBot with an own, temporary data folder.
+// Starts BoniDMS with an own, temporary data folder.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -35,7 +35,7 @@ export async function launch(dir, { exe = null, env = {} } = {}) {
     page = app.windows().find((w) => w.url().endsWith('/index.html'));
     if (!page) await sleep(100);
   }
-  // Nobody touches the mouse during a test; without this DocuBot would lock itself.
+  // Nobody touches the mouse during a test; without this BoniDMS would lock itself.
   await app.evaluate(({ powerMonitor }) => {
     powerMonitor.getSystemIdleTime = () => globalThis.idleSeconds || 0;
   });

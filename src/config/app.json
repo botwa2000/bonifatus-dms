@@ -39,9 +39,10 @@
     "textPreviewPages": 200
   },
   "watch": { "pollMs": 5000, "settleMs": 3000 },
-  "backup": { "checkEveryMs": 600000, "dirName": "DocuBot backup" },
+  "backup": { "checkEveryMs": 600000, "dirName": "BoniDMS backup" },
   "trash": { "days": 30, "maxOrphans": 3 },
   "reminders": { "soonDays": 14 },
+  "vault": { "dirName": "BoniDMS vault" },
   "externalTools": { "openDirName": "open", "cleanRetryMs": 2000 },
   "settings": {
     "theme": "system",

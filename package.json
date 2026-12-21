@@ -1,9 +1,9 @@
 {
-  "name": "docubot",
-  "productName": "DocuBot",
-  "version": "0.1.0",
-  "description": "DocuBot — a private, encrypted document archive for Windows",
-  "author": "DocuBot",
+  "name": "bonidms",
+  "productName": "BoniDMS",
+  "version": "1.0.0",
+  "description": "BoniDMS — a private, encrypted document archive for Windows",
+  "author": "BoniDMS",
   "private": true,
   "main": "src/main/main.js",
   "scripts": {
@@ -11,10 +11,12 @@
     "test": "node --test \"test/unit/*.test.*js\"",
     "test:e2e": "node test/e2e.mjs",
     "test:security": "node test/security-e2e.mjs",
-    "test:release": "node test/release-check.js --exe dist/win-unpacked/DocuBot.exe",
+    "test:release": "node test/release-check.js --exe dist/win-unpacked/BoniDMS.exe",
     "dist": "electron-builder --win --x64 --publish never",
     "icon": "node scripts/make-icon.js",
-    "setup": "install-electron && node scripts/vendor.js"
+    "setup": "install-electron && node scripts/vendor.js",
+    "dist:store": "electron-builder --win appx --x64 --publish never",
+    "notices": "node scripts/notices.js"
   },
   "dependencies": {
     "better-sqlite3-multiple-ciphers": "13.2.0"
@@ -39,8 +41,8 @@
   },
   "build": {
     "appId": "com.docubot.vault",
-    "productName": "DocuBot",
-    "copyright": "DocuBot",
+    "productName": "BoniDMS",
+    "copyright": "Copyright © 2026 Bonifatus",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -72,7 +74,7 @@
         }
       ],
       "icon": "build/icon.png",
-      "artifactName": "DocuBot-Setup-${version}.${ext}"
+      "artifactName": "BoniDMS-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -80,8 +82,23 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "DocuBot",
+      "shortcutName": "BoniDMS",
       "deleteAppDataOnUninstall": false
+    },
+    "appx": {
+      "artifactName": "BoniDMS-Store-${version}.msix",
+      "identityName": "Bonifatus.BoniDMS",
+      "publisher": "CN=C5C4F8C4-92B6-4E8A-A479-D8B0B3F05014",
+      "publisherDisplayName": "Bonifatus",
+      "displayName": "BoniDMS",
+      "applicationId": "BoniDMS",
+      "backgroundColor": "transparent",
+      "languages": [
+        "en-US"
+      ],
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0",
+      "showNameOnTiles": false
     },
     "electronFuses": {
       "runAsNode": false,
@@ -99,6 +116,17 @@
     ],
     "artifactBuildStarted": "scripts/manifest.js",
     "compression": "maximum",
-    "publish": null
+    "publish": null,
+    "extraResources": [
+      {
+        "from": "PRIVACY.md",
+        "to": "PRIVACY.txt"
+      },
+      {
+        "from": "THIRD-PARTY-NOTICES.txt",
+        "to": "THIRD-PARTY-NOTICES.txt"
+      }
+    ],
+    "afterAllArtifactBuild": "scripts/test-store-package.js"
   }
 }

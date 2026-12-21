@@ -1,7 +1,7 @@
 'use strict';
 // Opening a document in another program (pdfBot, Word …) needs a readable copy on disk for a while.
-// The copy lives in a private folder, is marked as untrusted for Windows, is watched for changes
-// (which can be saved as a new version), and is deleted when DocuBot locks, quits or starts.
+// The copy lives in the vault folder (other programs can't see a Store app's private AppData), is marked as untrusted for Windows, is watched for changes
+// (which can be saved as a new version), and is deleted when BoniDMS locks, quits or starts.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -11,11 +11,15 @@ const cfg = require('./config');
 const { safeDocName } = require('./security');
 
 class External extends EventEmitter {
-  constructor({ dir, vault, pipeline, log }) {
+  constructor({ dirOf, vault, pipeline, log }) {
     super();
-    Object.assign(this, { dir, vault, pipeline, log });
+    Object.assign(this, { dirOf, vault, pipeline, log });
     this.open = new Map(); // token → { docId, file, dir, stamp }
     this.timer = null;
+  }
+
+  get dir() {
+    return this.dirOf();
   }
 
   async openDoc(docId, n = null) {

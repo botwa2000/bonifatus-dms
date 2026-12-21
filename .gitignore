@@ -16,3 +16,6 @@ shots/
 /DEPLOYMENT_GUIDE.md
 nul
 drive-service-key.json
+
+# Store packages downloaded for upload (scripts/get-store-package.ps1)
+/packages/

@@ -359,7 +359,7 @@ async function report(promise) {
 app.importPick = async (what) => {
   let keepFolders = false;
   if (what === 'folder') {
-    const r = await dialog({ title: 'Import a folder', body: '<p class="muted">All documents in the folder and its subfolders are added. The originals stay where they are.</p><label class="check"><input type="checkbox" checked><span>Create the same folders in DocuBot</span></label>', ok: 'Choose folder…', read: (d) => ({ keep: $('input', d).checked }) });
+    const r = await dialog({ title: 'Import a folder', body: '<p class="muted">All documents in the folder and its subfolders are added. The originals stay where they are.</p><label class="check"><input type="checkbox" checked><span>Create the same folders in BoniDMS</span></label>', ok: 'Choose folder…', read: (d) => ({ keep: $('input', d).checked }) });
     if (!r) return;
     keepFolders = r.keep;
   }
@@ -553,7 +553,7 @@ function wire() {
   on('changed', reload);
   on('progress', (p) => work(p && { title: 'Reading documents…', count: p.left > 1 ? `${num(p.left)} left` : '', sub: p.title, part: p.pages ? p.page / p.pages : null }));
   on('import', (p) => work(p.done < p.total ? { title: 'Adding documents…', count: `${num(p.done)} / ${num(p.total)}`, sub: '', part: p.done / p.total } : null));
-  on('backup', (p) => work(p && { title: 'Working on your vault…', count: `${num(p.done)} / ${num(p.total)}`, sub: 'Please keep DocuBot open', part: p.total ? p.done / p.total : null }));
+  on('backup', (p) => work(p && { title: 'Working on your vault…', count: `${num(p.done)} / ${num(p.total)}`, sub: 'Please keep BoniDMS open', part: p.total ? p.done / p.total : null }));
   on('external', async (p) => {
     if (!p.title) return;
     if (await confirmBox('Save your changes?', `“${p.title}” was changed in another program. Save it as a new version? The old one is kept.`, 'Save new version', false)) (await attempt(() => call('external:save', p.token))) && toast('New version saved');
@@ -630,7 +630,7 @@ async function opened() {
   ready = true;
   await counts();
   await app.go('home');
-  if (!state.programOk) toast('Some program files were changed. Please reinstall DocuBot from a trusted download (Settings → Check the program).', { long: true });
+  if (!state.programOk) toast('Some program files were changed. Please reinstall BoniDMS from a trusted download (Settings → Check the program).', { long: true });
 }
 
 $('#brand-mark').innerHTML = icon('logo', 20);

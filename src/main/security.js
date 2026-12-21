@@ -1,5 +1,5 @@
 'use strict';
-// Central security policy for DocuBot. See SECURITY.md for the threat model.
+// Central security policy for BoniDMS. See SECURITY.md for the threat model.
 // Same design as Photobot and pdfBot: everything is refused unless it is listed here.
 const path = require('path');
 const cfg = require('./config');
@@ -15,7 +15,7 @@ const BASE_CSP = {
   'connect-src': "'none'", 'object-src': "'none'", 'frame-src': "'none'", 'worker-src': "'none'", 'base-uri': "'none'", 'form-action': "'none'", 'frame-ancestors': "'none'",
 };
 const CSP = policy(BASE_CSP);
-/** The processor may load DocuBot's own libraries, fonts and workers, but has no dv: access. */
+/** The processor may load BoniDMS's own libraries, fonts and workers, but has no dv: access. */
 const PROCESSOR_CSP = policy({
   ...BASE_CSP, 'script-src': "'self' 'wasm-unsafe-eval'", 'img-src': "'self' blob: data:", 'font-src': "'self' blob: data:", 'connect-src': "'self' data:", 'worker-src': "'self'",
 });
@@ -196,7 +196,7 @@ function safeDocName(name, ext, max = 200) {
 /** For the unencrypted log file: error texts quote paths and titles, which must not end up there. */
 const redact = (m) => String(m).replace(/'[^'\n]*'|"[^"\n]*"|“[^”\n]*”/g, "'…'");
 
-/** Lower-case extension if DocuBot stores this kind of file (no programs or scripts), else null. */
+/** Lower-case extension if BoniDMS stores this kind of file (no programs or scripts), else null. */
 function allowedExt(name) {
   const ext = path.extname(String(name)).slice(1).toLowerCase();
   return Object.hasOwn(cfg.fileTypes, ext) ? ext : null;

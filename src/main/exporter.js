@@ -52,7 +52,7 @@ class Exporter {
   /** Everything in readable form: folders, files (all versions), index.csv and documents.json. */
   async everything(dir, progress = () => {}) {
     const { store } = this.vault;
-    const root = path.join(dir, `DocuBot export ${new Date().toISOString().slice(0, 10)}`);
+    const root = path.join(dir, `BoniDMS export ${new Date().toISOString().slice(0, 10)}`);
     if (fs.existsSync(root)) throw new Error('There is already an export from today in this folder.');
     await fs.promises.mkdir(root, { recursive: true });
     const rows = store.list({}).rows;
@@ -77,7 +77,7 @@ class Exporter {
       docs.push({ ...d, file: names.get(id), text: store.text(id) });
     }
     await fs.promises.writeFile(path.join(root, 'index.csv'), csv(docs, names));
-    await fs.promises.writeFile(path.join(root, 'documents.json'), JSON.stringify({ app: 'DocuBot', exported: new Date().toISOString(), documents: docs }, null, 1));
+    await fs.promises.writeFile(path.join(root, 'documents.json'), JSON.stringify({ app: 'BoniDMS', exported: new Date().toISOString(), documents: docs }, null, 1));
     store.log('vault.exported', null, `${docs.length} documents`);
     return { dir: root, count: docs.length };
   }

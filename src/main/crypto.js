@@ -160,7 +160,7 @@ async function* decryptChunks(filesKey, file) {
   let key = null;
   try {
     const header = Buffer.alloc(HEADER);
-    if ((await readFull(fh, header)) !== HEADER || !header.subarray(0, 4).equals(MAGIC)) throw new CryptoError('not a DocuBot file');
+    if ((await readFull(fh, header)) !== HEADER || !header.subarray(0, 4).equals(MAGIC)) throw new CryptoError('not a BoniDMS file');
     const size = header.readUInt32BE(4);
     if (size < 4096 || size > MAX_CHUNK) throw new CryptoError('damaged file header');
     key = open(filesKey, header.subarray(24), header.subarray(0, 24));

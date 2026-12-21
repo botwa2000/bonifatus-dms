@@ -20,7 +20,7 @@ app.commandLine.appendSwitch('disable-crash-reporter');
 app.commandLine.appendSwitch('disable-breakpad');
 app.enableSandbox();
 
-// app://  DocuBot's own pages (instead of file://).
+// app://  BoniDMS's own pages (instead of file://).
 // dv://   thumbnails and drawn pages of documents, for <img> only. Never the document itself.
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -53,7 +53,7 @@ function startLog(dir) {
   process.on('uncaughtException', (e) => write('FATAL', e.stack || e));
   process.on('unhandledRejection', (e) => write('ERROR', e?.stack || e));
   ctx.log = (m) => write('INFO', m);
-  ctx.log(`DocuBot ${app.getVersion()} started, Windows ${process.getSystemVersion()}`);
+  ctx.log(`BoniDMS ${app.getVersion()} started, Windows ${process.getSystemVersion()}`);
 }
 
 function start() {
@@ -71,13 +71,18 @@ function start() {
   sec.hardenSession(proc, ['app:', 'blob:', 'data:']);
 
   const prefs = new Prefs(path.join(dataDir, 'prefs.json'));
-  const vault = new Vault(prefs.get('vaultDir') || path.join(dataDir, 'vault'));
+  // The vault lives outside AppData: the Microsoft Store version's AppData is private to the
+  // package and Windows deletes it on uninstall, which must never take the documents with it.
+  // A data folder set for tests or a second profile keeps everything together.
+  const defaultVault = cfg.dataDir ? path.join(dataDir, 'vault') : path.join(app.getPath('home'), cfg.vault.dirName);
+  const vault = new Vault(prefs.get('vaultDir') || defaultVault);
+  ctx.log(`${process.windowsStore ? 'Microsoft Store version, ' : ''}vault ${vault.exists() ? 'found' : 'not created yet'}`);
   const settings = () => ({ ...cfg.settings, ...(vault.store?.getSetting('settings', {}) || {}) });
   const { log } = ctx;
   const worker = new Processor({ name: 'reader', session: proc, log });
   const viewer = new Processor({ name: 'viewer', session: proc, log });
   const pipeline = new Pipeline({ vault, processor: worker, settings, log });
-  const external = new External({ dir: path.join(dataDir, cfg.externalTools.openDirName), vault, pipeline, log });
+  const external = new External({ dirOf: () => path.join(vault.dir, cfg.externalTools.openDirName), vault, pipeline, log });
   const watcher = new Watcher({ vault, pipeline, log });
   const exporter = new Exporter({ vault, settings });
   const send = (channel, payload) => {
@@ -137,7 +142,7 @@ async function housekeeping() {
     if (!vault.unlocked) return;
     const { due } = vault.store.stats();
     // Only a number: notifications are visible to others and kept by Windows.
-    if (due && Notification.isSupported() && !ctx.win?.isFocused()) new Notification({ title: 'DocuBot', body: `${due} ${due === 1 ? 'document is' : 'documents are'} due soon.` }).show();
+    if (due && Notification.isSupported() && !ctx.win?.isFocused()) new Notification({ title: 'BoniDMS', body: `${due} ${due === 1 ? 'document is' : 'documents are'} due soon.` }).show();
     await backup.auto();
   } catch (e) {
     log(`housekeeping: ${e.message}`);
@@ -157,7 +162,7 @@ function createWindow() {
   nativeTheme.themeSource = prefs.get('theme') || cfg.settings.theme;
   const win = new BrowserWindow({
     ...prefs.bounds(),
-    minWidth: 900, minHeight: 600, show: false, title: 'DocuBot',
+    minWidth: 900, minHeight: 600, show: false, title: 'BoniDMS',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#111418' : '#F6F7F9',
     icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
     autoHideMenuBar: true,
@@ -207,7 +212,7 @@ const reply = (body, status, headers) => new Response(body, { status, headers: {
 const notFound = () => reply('not found', 404, {});
 
 function registerProtocols(ui, proc) {
-  // DocuBot's own pages, scripts and libraries. Each session gets only its own page and policy.
+  // BoniDMS's own pages, scripts and libraries. Each session gets only its own page and policy.
   const serve = (csp, isProcessor) => async (req) => {
     const file = req.method === 'GET' && sec.resolveAppFile(req.url);
     if (!file || (path.extname(file) === '.html' && (path.basename(file) === sec.PROCESSOR_PAGE) !== isProcessor)) return notFound();
