@@ -51,6 +51,8 @@ Get **BoniDMS** from the [Microsoft Store](https://apps.microsoft.com/detail/9MX
 - Encrypted, incremental backups with several restore points, tested restore, and a check of the whole vault.
 - Trash for 30 days, deletion protection until a date you choose, and an activity log that shows if it was tampered with.
 
+**Help**: the Help page (sidebar or F1) explains what BoniDMS does, how documents are protected, a six-step guide, the search words and the keys.
+
 **Files**: PDF, JPG, PNG, WEBP, GIF, BMP, TIFF, Word, Excel, PowerPoint, OpenDocument, RTF, HTML, TXT, MD, CSV, XML, JSON, EML. HEIC, DOC, XLS, PPT and MSG are stored safely and open in their own program, but have no preview or text search.
 
 **Not included**: direct control of a scanner (let the scanner save to a watched folder), several users or sync between devices, fetching mail from an account, code signing. BoniDMS makes no claim to meet tax or archiving law such as the German GoBD; ask your tax adviser before you throw away originals.
@@ -109,7 +111,7 @@ src/main/              main process: the only part that has keys and disk access
   native.js  installcheck.js   verify the driver and the installed files
 src/preload/           the two narrow bridges
 src/renderer/          the window (plain HTML, CSS, JavaScript; no framework)
-  index.html  js/app.js list.js doc.js pages.js settings.js gate.js
+  index.html  js/app.js list.js doc.js pages.js settings.js help.js gate.js
   processor.html  js/processor.js formats.js extract.js   the sandboxed processor
 native/hello/          C# helper for Windows Hello (built by scripts/build-hello.js)
 scripts/               bundle libraries, Windows Hello helper, icon and Store tiles, installation manifest, licence notices

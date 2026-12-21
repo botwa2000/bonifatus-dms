@@ -175,7 +175,7 @@ try {
   await call('rules:save', { id: null, enabled: true, name: 'Reisen', all: true, when: [{ field: 'text', op: 'contains', value: 'teneriffa' }], then: { type: null, correspondent: null, folderId: folder, tags: ['urlaub'], file: true } });
   await call('docs:applyRules', null);
   await check('rules', async () => (await find('tag:urlaub')).length === 2, (await find('tag:urlaub')).length);
-  for (const [route, sel] of [['correspondents', '.rows'], ['types', '.rows'], ['tags', '.rows'], ['reports', '.hbar'], ['due', '.lrow'], ['settings', '.set-row']]) {
+  for (const [route, sel] of [['correspondents', '.rows'], ['types', '.rows'], ['tags', '.rows'], ['reports', '.hbar'], ['due', '.lrow'], ['help', '.help .steps'], ['settings', '.set-row']]) {
     await page.click(`.sidebar [data-route=${route}]`);
     await page.waitForSelector(`${sel} >> visible=true`);
     await shot(`12-${route}`);

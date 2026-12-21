@@ -167,3 +167,17 @@ button.row:hover, .row.link:hover { background: var(--surface-3); }
 }
 .gate-card #g-hello { height: 46px; justify-content: center; gap: 10px; }
 .gate-card .center { text-align: center; margin: -4px 0 0; }
+/* Help */
+.help .lead { margin: 0; font-size: 15px; line-height: 1.6; }
+.help ol.steps { margin: 4px 0 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; }
+.help ol.steps li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; font-size: 14px; line-height: 1.55; }
+.help ol.steps li::before { content: counter(step); grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft, var(--surface-2)); color: var(--accent-text); font-weight: 700; display: grid; place-items: center; font-size: 13px; }
+.help ol.steps li span { color: var(--text-2); }
+.help ul.plain { margin: 4px 0 0; padding-left: 18px; color: var(--text-2); font-size: 14px; line-height: 1.6; display: grid; gap: 6px; }
+.help ul.plain b, .help ol.steps b { color: var(--text); }
+.help-table { border-collapse: collapse; font-size: 13.5px; }
+.help-table td { padding: 5px 18px 5px 0; vertical-align: top; color: var(--text-2); }
+.help-table td:first-child { white-space: nowrap; color: var(--text); }
+.help code, .help .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+.help code { padding: 1px 6px; border-radius: 6px; background: var(--surface-2); }
+.help kbd { font: 600 11.5px ui-monospace, Consolas, monospace; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; background: var(--surface); }

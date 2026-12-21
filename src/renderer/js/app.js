@@ -7,6 +7,7 @@ import { DocList } from './list.js';
 import { DocView } from './doc.js';
 import * as pages from './pages.js';
 import { settings } from './settings.js';
+import { help } from './help.js';
 
 const LISTS = {
   all: { title: 'All documents', filter: {} },
@@ -68,7 +69,7 @@ function markNav() {
 }
 
 // ---------- routes ----------
-const PAGES = { home: pages.home, correspondents: pages.names, types: pages.names, tags: pages.names, reports: (a) => pages.reports(a), rules: pages.rules, activity: pages.activity, settings };
+const PAGES = { home: pages.home, correspondents: pages.names, types: pages.names, tags: pages.names, reports: (a) => pages.reports(a), rules: pages.rules, activity: pages.activity, settings, help };
 
 app.go = async (route, filter = {}) => {
   if (view.isOpen) view.close();
@@ -578,6 +579,7 @@ function keys(e) {
   const typing = e.target.closest?.('input,textarea,select');
   const k = e.key.toLowerCase();
   const used = () => e.preventDefault();
+  if (e.key === 'F1') return used(), void app.go('help');
   if (e.ctrlKey && k === 'l') return used(), void lock();
   if (e.ctrlKey && k === 'o') return used(), void app.importPick('files');
   if (e.ctrlKey && k === 'k') {

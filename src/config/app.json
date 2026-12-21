@@ -47,6 +47,7 @@
   "trash": { "days": 30, "maxOrphans": 3 },
   "reminders": { "soonDays": 14 },
   "vault": { "dirName": "BoniDMS vault" },
+  "supportUrl": "github.com/botwa2000/bonifatus-dms/issues",
   "hello": { "helper": "BoniDMSHello.exe", "keyPrefix": "BoniDMS-vault-", "timeoutMs": 120000, "passwordEveryDays": 14 },
   "externalTools": { "openDirName": "open", "cleanRetryMs": 2000 },
   "settings": {

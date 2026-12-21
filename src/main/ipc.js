@@ -94,7 +94,7 @@ function registerIpc(ctx) {
 
   handle('vault:state', () => ({
     exists: vault.exists(), unlocked: vault.unlocked, dir: vault.dir, version: app.getVersion(), programOk: prefs.get('programCheck')?.status !== 'problems',
-    minPassword: cfg.crypto.passwordMinLength, choices: cfg.choices, extensions: Object.keys(cfg.fileTypes), soonDays: cfg.reminders.soonDays, trashDays: cfg.trash.days,
+    minPassword: cfg.crypto.passwordMinLength, choices: cfg.choices, extensions: Object.keys(cfg.fileTypes), soonDays: cfg.reminders.soonDays, trashDays: cfg.trash.days, supportUrl: cfg.supportUrl,
   }), { open: true });
   handle('vault:suggestPassword', () => {
     const { suggestGroups: n, suggestGroupLength: len, suggestAlphabet: abc } = cfg.crypto;
