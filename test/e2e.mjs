@@ -85,7 +85,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.lrow').length === 1);
   await page.click('.lrow .name');
   await page.waitForSelector('.dpage img');
-  await check('page picture is drawn', () => until(() => page.evaluate(() => document.querySelector('.dpage img').naturalWidth > 400)));
+  await check('page picture is drawn', () => until(() => page.evaluate(() => { const i = document.querySelector('.dpage img'); return i.naturalWidth > 100 && i.naturalWidth >= i.clientWidth * 0.95; })));
   await check('text can be selected and hits are marked', () => until(() => page.evaluate(() => document.querySelectorAll('.words span').length >= 12 && document.querySelectorAll('.words i').length >= 1)));
   await shot('09-document');
   await page.fill('[data-f=title]', 'Strom Jahresabrechnung');
