@@ -73,6 +73,7 @@ Needs Node.js 22+ and Windows.
 
 ```bash
 npm ci                 # exact versions
+npm run test:hello     # Windows Hello with the real fingerprint reader (needs a person at the PC)
 npm run setup          # fetch Electron (checksum verified), copy the bundled libraries, build the Windows Hello helper (needs the Windows SDK)
 npm start              # run the app
 npm test               # unit tests

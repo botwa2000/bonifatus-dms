@@ -19,7 +19,8 @@
     "notices": "node scripts/notices.js",
     "build:hello": "node scripts/build-hello.js",
     "predist": "node scripts/build-hello.js",
-    "predist:store": "node scripts/build-hello.js"
+    "predist:store": "node scripts/build-hello.js",
+    "test:hello": "node test/hello-real.mjs"
   },
   "dependencies": {
     "better-sqlite3-multiple-ciphers": "13.2.0"
