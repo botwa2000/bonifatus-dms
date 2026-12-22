@@ -6,6 +6,13 @@
 Encrypted document archive for Windows, Electron. See README.md (features, code outline, commands) and SECURITY.md.
 Internal names stay as they were so data and tests keep working: app ID `com.docubot.vault`, `docubot.db`, `docubot.log`, `DOCUBOT_*` variables, `app://docubot`.
 
+## How it is built
+
+- One storage engine, two modes (`settings.storage`: `vault` | `folder`); `organizer.js` puts every file where it belongs. Protection (`password`, `hello`, `none`) is separate from storage; risky choices need `acceptReadable` / `acceptOpen`, checked in `ipc.js`.
+- Every visible text goes through `t`, `tn` or the `L` template (`src/renderer/js/i18n.js`, `src/main/i18n.js`); the English text is the key in `src/locales/*.json`. After changing a text run `npm run i18n` and `npm test`; all six files must be updated.
+- Categories are called "type" in code and database. Default categories, codes and recognition words: `src/config/defaults.json`; dates, amounts, senders: `src/config/extraction.json`.
+- `js/intro.js` + `css/intro.css` (introduction slides) are shared with Photobot and pdfBot: keep the copies the same; only `slides.js` differs.
+
 ## Microsoft Store
 
 - Published as **BoniDMS** by Bonifatus. Identity (`build.appx` in package.json) must match Partner Center → BoniDMS → Product identity exactly:
@@ -21,5 +28,4 @@ Internal names stay as they were so data and tests keep working: app ID `com.doc
 - Listing texts in `store/listing.md`, screenshots in `store/screenshots/` (`node test/store-shots.mjs`, invented documents, no user name).
   `PRIVACY.md` (its GitHub URL is the privacy policy) and `THIRD-PARTY-NOTICES.txt` (`npm run notices`; CI checks it) ship with the app and open from Settings.
 - Partner Center: the owner uploads the `.msix` and ticks the IARC/age box themselves. Properties → "Windows can include this product's data in automatic backups to OneDrive" stays off. Submit for certification only after the owner's explicit yes.
-- Automatic submission (`store` job on `v*` tags) is off until the variable `MSSTORE_APP_ID` is set; needs the four `PARTNER_CENTER_*` secrets.
-  As of 2026-12-21 the client secret fails with AADSTS7000215: a new key's Value (not its Secret ID) must be saved. `store-check.yml` checks access read-only.
+- **Pushing a `v*` tag submits to the Store by itself** (`store` job; `MSSTORE_APP_ID` and the four `PARTNER_CENTER_*` secrets are set since 2026-12-21). So tag only after the owner's explicit yes. `store-check.yml` checks access read-only.

@@ -1,6 +1,6 @@
 # BoniDMS privacy policy
 
-Last updated: 21 December 2026. BoniDMS is published by Bonifatus.
+Last updated: 22 December 2026. BoniDMS is published by Bonifatus.
 
 **BoniDMS does not collect, upload, sell or share any of your data.** It has no account, no advertising, no telemetry and no server. It works on your PC, offline, and blocks its own access to the internet.
 
@@ -10,17 +10,17 @@ The documents you add: by dragging them in, choosing them, pasting them, or by s
 
 ## What BoniDMS stores, and where
 
-Your documents and everything BoniDMS knows about them (text, titles, notes, tags, amounts, previews, settings and the activity log) are kept **encrypted** in your vault. Without your password or recovery key nobody can read them, including Bonifatus.
+Your documents and everything BoniDMS knows about them (text, titles, notes, tags, amounts, previews, settings and the activity log) are kept **encrypted** in your vault, unless you choose a normal folder: then your current documents are ordinary, unencrypted files in the folder you chose, and only the index, older versions and the trash are encrypted. What is encrypted can be opened only with your password, Windows Hello or recovery key, or, if you chose no protection, by anyone using your Windows account. Bonifatus can never read any of it.
 
 - The vault: `%USERPROFILE%\BoniDMS vault`, or the folder you chose when you created it. It stays when you uninstall BoniDMS; delete the folder to remove your documents.
-- A few unencrypted settings (window position, theme, where the vault is) and a technical log without document names or contents:
+- A few unencrypted settings (window position, theme, language, whether to show the introduction, where the vault is) and a technical log without document names or contents:
   - Version from the Microsoft Store: `%LOCALAPPDATA%\Packages\Bonifatus.BoniDMS_d1qeh94jwjyq6`. Windows deletes it when you uninstall the app.
   - Version from the installer: `%APPDATA%\BoniDMS`. It stays when you uninstall; delete the folder to remove it.
 - Backups are written only to the folder you choose, encrypted.
 
 ## When readable copies are made
 
-Only when you ask for them: when you export documents, and when you open one in another program. Those temporary copies are deleted when BoniDMS locks, quits or starts again. The other program may keep its own copies or history.
+With a normal folder your documents are readable files all the time. With the encrypted vault, only when you ask for them: when you export documents, and when you open one in another program. Those temporary copies are deleted when BoniDMS locks, quits or starts again. The other program may keep its own copies or history.
 
 ## Internet
 

@@ -1,6 +1,6 @@
 # BoniDMS
 
-A private, encrypted document archive for Windows. Add your letters, invoices, contracts and scans. BoniDMS encrypts them, reads their text, works out sender, date and amount, and finds any of them again in a moment. Everything stays on your PC: no account, no cloud, no internet.
+A private document archive for Windows. Add your letters, invoices, contracts and scans. BoniDMS reads their text, suggests category, name, sender, date and amount, files them in an encrypted vault or in a normal folder of yours, and finds any of them again in a moment. Everything stays on your PC: no account, no cloud, no internet.
 
 BoniDMS belongs to the same family as PDFBot and PhotoBot and looks and works like them.
 
@@ -10,10 +10,20 @@ Get **BoniDMS** from the [Microsoft Store](https://apps.microsoft.com/detail/9MX
 
 1. Download **BoniDMS-Setup-x.y.z.exe** from [**Releases**](../../releases), or build it yourself (see below).
 2. Run it. BoniDMS isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**. Compare the file's hash with `SHA256SUMS.txt` first (PowerShell: `Get-FileHash .\BoniDMS-Setup-*.exe`).
-3. Start BoniDMS, choose a master password and **store the recovery key outside this PC**. Without password and recovery key nobody can open your documents, and nobody can reset them.
+3. Start BoniDMS. Five short pages explain it (skip them if you like). Then choose where documents are kept and how BoniDMS is protected, and **store the recovery key outside this PC**. Without password and recovery key nobody can open an encrypted vault, and nobody can reset them.
 4. In **Settings → Backup**, choose a folder on another drive.
 
 ## Features
+
+**Your choice of storage** (change it any time in Settings → Where documents are kept)
+- **Encrypted vault**: only BoniDMS can open the documents. The safest choice.
+- **Normal folder**: you choose a folder, for example Documents, and BoniDMS keeps ordinary files there, one subfolder per category. Files are **not encrypted**. What you change, rename or delete there in Explorer is noticed. New documents wait in `_Inbox` until you file them.
+- **Copy or move**: originals stay where they are, or go to the Recycle Bin after the copy has been checked.
+- **Names**: keep the original name, or use a pattern such as `{code}_{date}_{name}` → `INV_2026-03-14_Electricity bill.pdf`. Every category has its own three-character code; names, codes and recognition words can be edited under Categories.
+
+**Your choice of protection**: password, fingerprint, face or Windows PIN (Windows Hello), or none on your own PC after you accept the risks shown.
+
+**Languages**: English, German, French, Italian, Spanish, Russian and Ukrainian. BoniDMS starts in the language of Windows; change it on the first page or in Settings.
 
 **Adding documents**
 - Drag files or whole folders onto the window (folders can be kept), choose them, or paste from the clipboard.
@@ -23,16 +33,16 @@ Get **BoniDMS** from the [Microsoft Store](https://apps.microsoft.com/detail/9MX
 
 **Reading and filling in**
 - Text recognition (OCR) for scans and photos, offline, in German, English, French, Italian, Spanish, Russian and Ukrainian.
-- Finds document date, due date, amount, currency, reference number, IBAN, sender and type.
-- Learns from the documents you have filed: similar new ones get the same sender, type and folder.
-- **Rules**: "when the text contains … then set type, sender, folder, tags and file it".
+- Finds document date, due date, amount, currency, reference number, IBAN, sender and category, in all seven languages.
+- Learns from the documents you have filed: similar new ones get the same sender, category and folder.
+- **Rules**: "when the text contains … then set category, sender, folder, tags and file it".
 - **Inbox**: new documents wait there until you have checked them. One click files a document and opens the next.
 
 **Organising**
-- Correspondents, types, tags, nested folders, your own fields, notes, favorites, links between documents, "similar documents".
+- Correspondents, categories, tags, nested folders, your own fields, notes, favorites, links between documents, "similar documents".
 - Edit, tag, move or file many documents at once. Rename and merge names.
 - **Versions**: add a new version, look at old ones, go back.
-- **Due dates** with a reminder, and **Amounts** per year, correspondent or type.
+- **Due dates** with a reminder, and **Amounts** per year, correspondent or category.
 
 **Finding**
 - Full-text search as you type, with the matching passage in the list and the hit marked on the page.
@@ -46,12 +56,12 @@ Get **BoniDMS** from the [Microsoft Store](https://apps.microsoft.com/detail/9MX
 - Export single documents, a CSV list, or everything as normal files and folders (no lock-in).
 
 **Safety**
-- Everything is encrypted: documents, text, previews, names, settings and backups.
+- In the vault everything is encrypted: documents, text, previews, names, settings and backups. With a normal folder the documents are readable files; the index, older versions, trash and backups stay encrypted.
 - Locks when you are away, when Windows locks and when the PC sleeps. Hidden from screenshots and Windows Recall.
 - Encrypted, incremental backups with several restore points, tested restore, and a check of the whole vault.
 - Trash for 30 days, deletion protection until a date you choose, and an activity log that shows if it was tampered with.
 
-**Help**: the Help page (sidebar or F1) explains what BoniDMS does, how documents are protected, a six-step guide, the search words and the keys.
+**Help**: the Help page (sidebar or F1) explains what BoniDMS does, how documents are protected, a short guide, the search words and the keys.
 
 **Files**: PDF, JPG, PNG, WEBP, GIF, BMP, TIFF, Word, Excel, PowerPoint, OpenDocument, RTF, HTML, TXT, MD, CSV, XML, JSON, EML. HEIC, DOC, XLS, PPT and MSG are stored safely and open in their own program, but have no preview or text search.
 
@@ -63,7 +73,7 @@ Get **BoniDMS** from the [Microsoft Store](https://apps.microsoft.com/detail/9MX
 
 ### Where things are
 
-The vault is in `%USERPROFILE%\BoniDMS vault`, or in the folder you chose when you created it. It is never inside the program's own data folder, so uninstalling never deletes your documents. `prefs.json` (theme, window position, where the vault is) and a technical log without names or contents are in `%APPDATA%\BoniDMS`; the Microsoft Store version keeps them in `%LOCALAPPDATA%\Packages\Bonifatus.BoniDMS_d1qeh94jwjyq6`, which Windows deletes on uninstall. See the [privacy policy](PRIVACY.md).
+The vault is in `%USERPROFILE%\BoniDMS vault`, or in the folder you chose when you created it. With a normal folder your documents are in the folder you chose, and the vault holds the index, older versions and the trash. It is never inside the program's own data folder, so uninstalling never deletes your documents. `prefs.json` (theme, window position, where the vault is) and a technical log without names or contents are in `%APPDATA%\BoniDMS`; the Microsoft Store version keeps them in `%LOCALAPPDATA%\Packages\Bonifatus.BoniDMS_d1qeh94jwjyq6`, which Windows deletes on uninstall. See the [privacy policy](PRIVACY.md).
 
 ## Security
 
@@ -81,6 +91,8 @@ npm start              # run the app
 npm test               # unit tests
 npm run test:e2e       # the whole app, like a user
 npm run test:security  # attacks on the running app
+npm run test:folder    # normal folder, protection choices, every language
+npm run i18n           # texts that are missing in a language
 npm run dist           # build dist/BoniDMS-Setup-x.y.z.exe
 npm run test:release   # the finished, locked-down exe
 npm run dist:store     # Microsoft Store package (dist/BoniDMS-Store-x.y.z.msix)
@@ -95,15 +107,19 @@ node test/store-shots.mjs   # Store screenshots from invented sample documents
 ```
 src/config/            every setting, limit and list in one place (nothing hard-coded elsewhere)
   app.json             crypto costs, limits, file types, choices, default settings
-  defaults.json        first folders and document types
+  defaults.json        first folders and categories with their codes and recognition words
   extraction.json      words used to find dates, amounts, references, senders
   native-hashes.json   pinned fingerprint of the database driver
+src/locales/           one file per language; the English text is the key (test/unit/i18n.test.mjs keeps them complete)
 src/main/              main process: the only part that has keys and disk access
   main.js              start, window, auto-lock, page and picture addresses
   ipc.js               every request the window can make, each one validated
   security.js          policies, validators, safe file names
   crypto.js  vault.js  keys, encrypted files, password and recovery key
   hello.js             Windows Hello unlock through native/hello/BoniDMSHello.cs
+  account.js           opens an unprotected vault for this Windows account
+  organizer.js  naming.js   normal folder: files by category, name patterns, changes from outside
+  i18n.js              language of the main process and dictionaries
   db.js  search.js     encrypted index and the search language
   pipeline.js          import → read → fill in → rules
   processor.js         starts and checks the sandboxed document processor
@@ -111,7 +127,8 @@ src/main/              main process: the only part that has keys and disk access
   native.js  installcheck.js   verify the driver and the installed files
 src/preload/           the two narrow bridges
 src/renderer/          the window (plain HTML, CSS, JavaScript; no framework)
-  index.html  js/app.js list.js doc.js pages.js settings.js help.js gate.js
+  index.html  js/app.js list.js doc.js pages.js settings.js help.js gate.js choices.js i18n.js
+  js/intro.js slides.js   the introduction (intro.js and css/intro.css are shared with the sister apps)
   processor.html  js/processor.js formats.js extract.js   the sandboxed processor
 native/hello/          C# helper for Windows Hello (built by scripts/build-hello.js)
 scripts/               bundle libraries, Windows Hello helper, icon and Store tiles, installation manifest, licence notices

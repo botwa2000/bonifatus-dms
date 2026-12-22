@@ -4,6 +4,21 @@ BoniDMS keeps the most private papers people have, and it opens files it did not
 
 Report security problems privately through GitHub's **Report a vulnerability** (Security tab). Please don't open a public issue.
 
+## What you choose
+
+| | Encrypted vault | Normal folder |
+|---|---|---|
+| Current documents | encrypted, random file names | **ordinary readable files**; anyone who can use this Windows account or the folder can read them, even if BoniDMS has a password. A synchronised folder (OneDrive …) sends copies to that service |
+| Index with text, notes, amounts; older versions; trash; backups | encrypted | encrypted |
+
+| Protection | How the key is kept |
+|---|---|
+| Password | wrapped with the password (below) |
+| Windows Hello only | wrapped with a signature of this PC's TPM; no password exists |
+| None | wrapped by Windows for this Windows account (DPAPI). Protects a stolen disk or a copied vault, not against anybody or any program using this account |
+
+Each choice with less protection needs an explicit confirmation of its risks, checked again in the main process. A recovery key is always created. The threat table below describes the encrypted vault with a password; the rows that say "encrypted" do not apply to current documents in a normal folder.
+
 ## Design in short
 
 - **Keys**: master password → scrypt (N=2¹⁷, r=8, p=1, 128 MB per guess) → unwraps a random 256-bit master key. A 150-bit random recovery key is a second, independent way to unwrap it. HKDF-SHA256 derives separate keys for files, index and activity log.
@@ -37,12 +52,15 @@ Report security problems privately through GitHub's **Report a vulnerability** (
 
 - `npm test`: encryption at all piece boundaries, every kind of manipulation, key handling, validators, rules, backup, loss and restore.
 - `npm run test:security`: hostile files (scripts, entity, zip and pixel bombs, noise in 9 formats, disguised programs, junctions), hostile names in every field, malformed requests, address tricks, network attempts against a local listener, and searches of the disk for plain text.
+- `npm run test:folder`: both kinds of storage and moving between them, outside changes, name patterns, every protection choice with its confirmation, every language.
 - `npm run test:release`: the finished exe: fuses in effect, no debugger, changed archive refused, changed files noticed.
 - `test/install-test.js`: real installation, update over an old version, uninstall.
 - `test/store-test.mjs` (build server): the Microsoft Store package installed as Windows does it, inside the app container: program files verified, vault found outside the package, uninstall removes only the app's own settings and leaves every document untouched.
 
 ## What BoniDMS cannot do
 
+- **Protect files in a normal folder.** They are as private as any other file on the PC. Changing to the vault encrypts them and removes the readable files, but SSDs, file history and cloud services may keep old copies.
+- **Protect you without protection.** Without password or Windows Hello, whoever uses your Windows account can open BoniDMS.
 - **Malware that runs as you** while BoniDMS is open can read what you see, log your password or copy the memory. No desktop app can prevent that. Keep Windows updated and lock BoniDMS when you don't need it.
 - **Weak passwords.** Encryption is as strong as your master password. BoniDMS can suggest a random one (about 145 bits) to keep in a password manager; otherwise use four or five random words. A suggested password copied with its Copy button is taken off the clipboard again after 30 seconds (`crypto.clipboardClearSeconds`); text fields never offer to copy a password out.
 - **Windows Hello accepts the Windows PIN** as well as a fingerprint or face; that is Windows's rule, not BoniDMS's. The TPM blocks PIN guessing after a few tries, but someone who knows your Windows PIN can unlock BoniDMS on this PC while Windows Hello is on.
