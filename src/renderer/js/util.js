@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { L, locale, t, tn } from './i18n.js';
 
 const bridge = window.docubot;
 
@@ -27,20 +28,20 @@ export function fillIcons(root = document) {
   for (const el of $$('[data-icon]', root)) if (!el.firstChild) el.innerHTML = icon(el.dataset.icon, Number(el.dataset.size) || 18);
 }
 
-const fmtShort = new Intl.DateTimeFormat(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
-const fmtFull = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const fmtNum = new Intl.NumberFormat();
+const fmtShort = new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', year: 'numeric' });
+const fmtFull = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtNum = new Intl.NumberFormat(locale);
 export const formatDay = (s) => (s ? fmtShort.format(new Date(`${s}T12:00:00`)) : '');
 export const formatTime = (s) => (s ? fmtFull.format(new Date(s)) : '');
 export const num = (n) => fmtNum.format(n || 0);
-export const plural = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
+export const plural = tn;
 export function formatBytes(b) {
   if (!b) return '0 B';
   const u = ['B', 'KB', 'MB', 'GB', 'TB'];
   const i = Math.min(u.length - 1, Math.floor(Math.log2(b) / 10));
   return `${(b / 1024 ** i).toFixed(i < 2 ? 0 : 1)} ${u[i]}`;
 }
-export const money = (cents, currency) => (cents == null ? '' : currency ? new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(cents / 100) : new Intl.NumberFormat(undefined, { minimumFractionDigits: 2 }).format(cents / 100));
+export const money = (cents, currency) => (cents == null ? '' : currency ? new Intl.NumberFormat(locale, { style: 'currency', currency }).format(cents / 100) : new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).format(cents / 100));
 /** "1.234,56", "1,234.56" or "1234" → cents; '' → null; anything else → undefined. */
 export function parseMoney(s) {
   const t = s.replace(/[\s'’]/g, '');
@@ -68,10 +69,10 @@ let toastTimer;
 /** Short message at the bottom; with `action` it has a button (e.g. Undo) and stays longer. */
 export function toast(msg, { action, run, long = false } = {}) {
   const el = $('#toast');
-  el.textContent = msg;
+  el.textContent = t(msg);
   if (action) {
     const b = document.createElement('button');
-    b.textContent = action;
+    b.textContent = t(action);
     b.onclick = () => {
       el.hidden = true;
       run();
@@ -101,8 +102,8 @@ export function dialog({ title, body = '', ok = 'Save', cancel = 'Cancel', dange
     const dlg = $('#dlg');
     if (dlg.open) dlg.close();
     dlg.className = `dialog${wide ? ' wide' : ''}`;
-    dlg.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2><div class="form">${body}</div><p class="err" role="alert"></p>
-      <div class="dialog-actions">${cancel ? `<button type="button" class="btn-outline" data-cancel>${esc(cancel)}</button>` : ''}<button type="submit" class="btn-primary${danger ? ' danger' : ''}">${esc(ok)}</button></div></form>`;
+    dlg.innerHTML = L`<form method="dialog"><h2>${esc(t(title))}</h2><div class="form">${body}</div><p class="err" role="alert"></p>
+      <div class="dialog-actions">${cancel ? L`<button type="button" class="btn-outline" data-cancel>${esc(t(cancel))}</button>` : ''}<button type="submit" class="btn-primary${danger ? ' danger' : ''}">${esc(t(ok))}</button></div></form>`;
     let result = null;
     $('form', dlg).onsubmit = async (e) => {
       e.preventDefault();
@@ -113,7 +114,7 @@ export function dialog({ title, body = '', ok = 'Save', cancel = 'Cancel', dange
         result = await read(dlg);
         dlg.close();
       } catch (err) {
-        $('.err', dlg).textContent = err.message;
+        $('.err', dlg).textContent = t(err.message);
         btn.disabled = false;
       }
     };
@@ -129,7 +130,7 @@ export function dialog({ title, body = '', ok = 'Save', cancel = 'Cancel', dange
   });
 }
 
-export const confirmBox = (title, message, ok, danger = true) => dialog({ title, body: `<p class="muted">${esc(message)}</p>`, ok, danger });
+export const confirmBox = (title, message, ok, danger = true) => dialog({ title, body: L`<p class="muted">${esc(t(message))}</p>`, ok, danger });
 
 let listNo = 0;
 /** Asks for one value, with optional suggestions. Empty input is not accepted unless `optional`. */
@@ -137,8 +138,8 @@ export async function ask({ title, label, value = '', suggestions = [], ok = 'Sa
   const id = `dl${++listNo}`;
   return dialog({
     title, ok,
-    body: `<label class="field"><span>${esc(label)}</span><input ${password ? 'type="password"' : `list="${id}"`} autocomplete="off" value="${esc(value)}"></label>
-      <datalist id="${id}">${suggestions.map((s) => `<option value="${esc(s)}"></option>`).join('')}</datalist>${hint ? `<p class="muted small">${esc(hint)}</p>` : ''}`,
+    body: L`<label class="field"><span>${esc(t(label))}</span><input ${password ? 'type="password"' : `list="${id}"`} autocomplete="off" value="${esc(value)}"></label>
+      <datalist id="${id}">${suggestions.map((s) => `<option value="${esc(s)}"></option>`).join('')}</datalist>${hint ? L`<p class="muted small">${esc(t(hint))}</p>` : ''}`,
     setup: (d) => setTimeout(() => $('input', d)?.select()),
     read: (d) => {
       const x = password ? $('input', d).value : $('input', d).value.trim();

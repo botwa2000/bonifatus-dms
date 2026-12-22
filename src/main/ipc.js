@@ -17,7 +17,7 @@ const i18n = require('./i18n');
 const { targetOf } = require('./naming');
 
 const { v } = sec;
-const { t, tn } = i18n;
+const { t, tn, say } = i18n;
 
 function registerIpc(ctx) {
   const { vault, pipeline, settings, exporter, backup, external, organizer, prefs, send, log } = ctx;
@@ -30,11 +30,11 @@ function registerIpc(ctx) {
         if (!open && !vault.unlocked) throw new VaultError('locked', 'BoniDMS is locked.');
         return { ok: true, value: await fn(...args) };
       } catch (err) {
-        if (err instanceof VaultError) return { ok: false, code: err.code, message: t(err.message) };
+        if (err instanceof VaultError) return { ok: false, code: err.code, message: say(err.message) };
         if (err instanceof sec.ValidationError) return { ok: false, code: 'invalid', message: t('Invalid input: {reason}.', { reason: t(err.message) }) };
-        if (err instanceof ProcessorError || err.problem) return { ok: false, code: 'problem', message: t(err.problem || 'This document could not be shown.') };
+        if (err instanceof ProcessorError || err.problem) return { ok: false, code: 'problem', message: say(err.problem || 'This document could not be shown.') };
         log(`${channel}: ${err.stack || err}`);
-        return { ok: false, code: 'error', message: t(err.message) };
+        return { ok: false, code: 'error', message: say(err.message) };
       }
     });
   };
@@ -124,7 +124,7 @@ function registerIpc(ctx) {
     let held = null;
     if (mode === 'password') return { mode, password: v.password(o.password), slots: null, commit: () => prefs.set('account', null) };
     if (mode === 'none') {
-      if (o.acceptRisk !== true) throw new VaultError('risk', 'Please confirm that you accept the risks.');
+      if (o.acceptOpen !== true) throw new VaultError('risk', 'Please confirm that you accept the risks.');
       return {
         mode, password: null, slots: (id, master) => (held = account.keep(id, master)),
         commit: async () => {
@@ -197,7 +197,7 @@ function registerIpc(ctx) {
   });
   handle('storage:set', async (o) => {
     const patch = await storagePatch(o);
-    if (patch.storage === 'folder' && settings().storage !== 'folder' && o.acceptRisk !== true) throw new VaultError('risk', 'Please confirm that you accept the risks.');
+    if (patch.storage === 'folder' && settings().storage !== 'folder' && o.acceptReadable !== true) throw new VaultError('risk', 'Please confirm that you accept the risks.');
     const before = settings();
     if (before.storage !== patch.storage || before.folderRoot !== patch.folderRoot) vault.store.log('settings.storage', null, patch.storage === 'folder' ? patch.folderRoot : 'vault');
     saveSettings(patch);
@@ -221,7 +221,8 @@ function registerIpc(ctx) {
 
   // ---------- language and introduction ----------
   handle('i18n:get', () => i18n.current(), { open: true });
-  handle('i18n:set', (id) => {
+  handle('i18n:set', (id, inIntro) => {
+    if (inIntro === true) ctx.introShown = false; // the slides start again in the new language
     prefs.set('language', i18n.setLanguage(v.oneOf(id, cfg.languages.map((l) => l.id))));
     ctx.reload();
   }, { open: true });
@@ -233,7 +234,18 @@ function registerIpc(ctx) {
   }, { open: true });
   handle('intro:hide', (hidden) => prefs.set('introHidden', v.bool(hidden)), { open: true });
 
+  // Restoring needs a closed vault; the next window then starts with that screen.
+  handle('vault:toRestore', () => {
+    ctx.gateTo = 'restore';
+    vault.lock('restore');
+  });
+  const gateTo = () => {
+    const x = ctx.gateTo || null;
+    ctx.gateTo = null;
+    return x;
+  };
   handle('vault:state', () => ({
+    go: gateTo(),
     protection: vault.exists() ? protection() : null, defaultRoot: picked || defaultRoot(), codeLength: cfg.folder.codeLength, defaults: { importMode: cfg.settings.importMode, naming: cfg.settings.naming, namePattern: cfg.settings.namePattern },
     exists: vault.exists(), unlocked: vault.unlocked, dir: vault.dir, version: app.getVersion(), programOk: prefs.get('programCheck')?.status !== 'problems',
     minPassword: cfg.crypto.passwordMinLength, choices: cfg.choices, extensions: Object.keys(cfg.fileTypes), soonDays: cfg.reminders.soonDays, trashDays: cfg.trash.days, supportUrl: cfg.supportUrl,
@@ -262,13 +274,18 @@ function registerIpc(ctx) {
     prefs.set('vaultDir', own);
     return { dir: own, exists: vault.exists() };
   }, { open: true });
+  /** Reads the person's own language and English, unless the defaults cover both. */
+  const ocrLangs = () => {
+    const own = cfg.languages.find((l) => l.id === i18n.current().lang).ocr;
+    return cfg.settings.ocrLangs.includes(own) ? cfg.settings.ocrLangs : [own, 'eng'];
+  };
   handle('vault:create', async (o) => {
     const p = protect(o);
     const storage = await storagePatch(o);
-    if (storage.storage === 'folder' && o.acceptRisk !== true) throw new VaultError('risk', 'Please confirm that you accept the risks.');
+    if (storage.storage === 'folder' && o.acceptReadable !== true) throw new VaultError('risk', 'Please confirm that you accept the risks.');
     // Categories and folders start in the person's language; afterwards they are ordinary, editable names.
     const defaults = { types: cfg.defaults.types.map((x) => ({ ...x, name: t(x.name) })), folders: cfg.defaults.folders.map((x) => t(x)) };
-    const key = await vault.create(p.password, { slots: p.slots, defaults, settings: { ...storage, otherName: t(cfg.settings.otherName) } });
+    const key = await vault.create(p.password, { slots: p.slots, defaults, settings: { ...storage, ocrLangs: ocrLangs(), otherName: t(cfg.settings.otherName) } });
     picked = null;
     await p.commit();
     return key;

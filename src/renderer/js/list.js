@@ -2,6 +2,7 @@
 // tens of thousands of documents.
 import { $, call, debounce, docSub, esc, formatDay, isLate, money, thumbUrl } from './util.js';
 import { icon } from './icons.js';
+import { L, t, tn } from './i18n.js';
 
 const ROW = 68;
 const CARD = { small: { w: 150, h: 238 }, medium: { w: 230, h: 356 } };
@@ -150,25 +151,25 @@ export class DocList {
     return el;
   }
   #tick(r) {
-    return `<button class="tick" role="checkbox" aria-checked="${this.sel.has(r.id)}" aria-label="Select" tabindex="-1">${icon('check', 14)}</button>`;
+    return L`<button class="tick" role="checkbox" aria-checked="${this.sel.has(r.id)}" aria-label="Select" tabindex="-1">${icon('check', 14)}</button>`;
   }
   #pic(r) {
-    return r.state === 'pending' ? icon('clock', 18) : `${esc(r.ext.toUpperCase())}<img alt="" src="${esc(thumbUrl(r))}" draggable="false">`;
+    return r.state === 'pending' ? icon('clock', 18) : L`${esc(r.ext.toUpperCase())}<img alt="" src="${esc(thumbUrl(r))}" draggable="false">`;
   }
   #subHtml(r) {
     const s = this.snips.get(r.id);
     if (s?.includes('\x01')) return esc(s.replace(/\s+/g, ' ')).replaceAll('\x01', '<mark>').replaceAll('\x02', '</mark>');
-    if (r.state === 'pending') return 'Reading text…';
-    return r.tags.length ? r.tags.map((t) => `<span class="minitag">${esc(t)}</span>`).join('') : esc([r.type, r.pages > 1 ? `${r.pages} pages` : ''].filter(Boolean).join(' · '));
+    if (r.state === 'pending') return esc(t('Reading text…'));
+    return r.tags.length ? r.tags.map((t) => L`<span class="minitag">${esc(t)}</span>`).join('') : esc([r.type, r.pages > 1 ? tn(r.pages, 'page') : ''].filter(Boolean).join(' · '));
   }
   #row(i) {
     const r = this.rows[i];
-    const due = r.dueDate && !r.dueDone ? `<span class="due${isLate(r) ? ' late' : ''}" title="Due ${esc(formatDay(r.dueDate))}">${icon('bell', 16)}</span>` : '';
-    const el = this.#make('lrow', i, `${this.#tick(r)}<div class="lt">${this.#pic(r)}</div>
+    const due = r.dueDate && !r.dueDone ? L`<span class="due${isLate(r) ? ' late' : ''}" title="Due ${esc(formatDay(r.dueDate))}">${icon('bell', 16)}</span>` : '';
+    const el = this.#make('lrow', i, L`${this.#tick(r)}<div class="lt">${this.#pic(r)}</div>
       <div class="name"><b class="${r.inbox && !r.deletedAt ? 'new' : ''}">${esc(r.title)}</b><span data-sub>${this.#subHtml(r)}</span></div>
       <div class="c">${esc(r.correspondent)}</div><div class="c opt">${esc(r.type)}</div><div class="c">${esc(formatDay(r.docDate))}</div>
       <div class="c r">${esc(money(r.amount, r.currency))}</div>
-      <div class="flags">${due}${r.protectedUntil ? `<span title="Protected until ${esc(formatDay(r.protectedUntil))}">${icon('shield', 16)}</span>` : ''}${r.fav ? `<span class="on">${icon('star', 16)}</span>` : ''}</div>`);
+      <div class="flags">${due}${r.protectedUntil ? L`<span title="Protected until ${esc(formatDay(r.protectedUntil))}">${icon('shield', 16)}</span>` : ''}${r.fav ? L`<span class="on">${icon('star', 16)}</span>` : ''}</div>`);
     el.style.top = `${i * ROW}px`;
     if (i === 0) el.dataset.first = '';
     if (i === this.rows.length - 1) el.dataset.last = '';
@@ -176,8 +177,8 @@ export class DocList {
   }
   #card(i) {
     const r = this.rows[i];
-    const el = this.#make('dcard', i, `<div class="pic">${this.#pic(r)}</div><b class="${r.inbox && !r.deletedAt ? 'new' : ''}">${esc(r.title)}</b><span class="sub">${esc(docSub(r)) || '&nbsp;'}</span>
-      ${this.#tick(r)}${r.fav ? `<span class="star">${icon('star', 18)}</span>` : ''}`);
+    const el = this.#make('dcard', i, L`<div class="pic">${this.#pic(r)}</div><b class="${r.inbox && !r.deletedAt ? 'new' : ''}">${esc(r.title)}</b><span class="sub">${esc(docSub(r)) || '&nbsp;'}</span>
+      ${this.#tick(r)}${r.fav ? L`<span class="star">${icon('star', 18)}</span>` : ''}`);
     Object.assign(el.style, { left: `${(i % this.cols) * (this.cardW + GAP)}px`, top: `${Math.floor(i / this.cols) * this.rowH}px`, width: `${this.cardW}px`, height: `${this.rowH - GAP}px` });
     return el;
   }

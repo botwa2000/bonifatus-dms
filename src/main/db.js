@@ -597,7 +597,7 @@ class Store {
   /** Sums per year, correspondent or type, separately for each currency. */
   report(by, filter) {
     const w = this.where(filter);
-    const col = { year: "ifnull(substr(d.doc_date, 1, 4), 'No date')", correspondent: "ifnull(c.name, 'No correspondent')", type: "ifnull(t.name, 'No type')" }[by];
+    const col = { year: "ifnull(substr(d.doc_date, 1, 4), 'No date')", correspondent: "ifnull(c.name, 'No correspondent')", type: "ifnull(t.name, 'No category')" }[by];
     return this.q(`SELECT ${col} AS label, ifnull(d.currency, '') AS currency, count(*) AS count, sum(d.amount) AS amount ${FROM} WHERE ${w.sql} AND d.amount IS NOT NULL GROUP BY 1, 2 ORDER BY ${by === 'year' ? '1 DESC' : '4 DESC'} LIMIT 200`).all(...w.params);
   }
 

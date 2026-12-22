@@ -1,51 +1,69 @@
 // Settings: security, backup, import, reading, appearance.
-import { $, ask, attempt, call, confirmBox, dialog, esc, fillIcons, formatTime, plural, toast } from './util.js';
+import { $, ask, attempt, call, confirmBox, dialog, esc, fillIcons, formatTime, num, plural, toast } from './util.js';
 import { icon } from './icons.js';
 import { passwordParts } from './gate.js';
+import { L, lang, languages, t } from './i18n.js';
+import { chosen, follow, folderForm, openRisks, protectCards, readFolder, storageCards, wireFolder } from './choices.js';
 
 const page = $('#view-page');
-const row = (title, sub, control) => `<div class="set-row"><div class="t"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>${control}</div>`;
-const sw = (key, s, title, sub) => row(title, sub, `<button class="switch" role="switch" aria-checked="${!!s[key]}" data-switch="${key}" aria-label="${esc(title)}"></button>`);
-const sel = (key, s, title, sub, options) => row(title, sub, `<select data-select="${key}" aria-label="${esc(title)}">${options.map(([v, l]) => `<option value="${esc(v)}" ${v === s[key] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
-const btn = (action, label, ic) => `<button class="btn-outline" data-do="${action}">${icon(ic, 16)}${esc(label)}</button>`;
-const card = (title, ic, body) => `<section class="info-card" style="gap:2px"><h2>${icon(ic, 18)}${esc(title)}</h2>${body}</section>`;
+const row = (title, sub, control) => L`<div class="set-row"><div class="t"><b>${esc(t(title))}</b>${sub ? `<span>${esc(t(sub))}</span>` : ''}</div>${control}</div>`;
+const sw = (key, s, title, sub) => row(title, sub, L`<button class="switch" role="switch" aria-checked="${!!s[key]}" data-switch="${key}" aria-label="${esc(t(title))}"></button>`);
+const sel = (key, s, title, sub, options) => row(title, sub, L`<select data-select="${key}" aria-label="${esc(t(title))}">${options.map(([v, l]) => `<option value="${esc(v)}" ${v === s[key] ? 'selected' : ''}>${esc(t(l))}</option>`).join('')}</select>`);
+const btn = (action, label, ic) => L`<button class="btn-outline" data-do="${action}">${icon(ic, 16)}${esc(t(label))}</button>`;
+const card = (title, ic, body) => L`<section class="info-card" style="gap:2px"><h2>${icon(ic, 18)}${esc(t(title))}</h2>${body}</section>`;
 
 export async function settings(app) {
-  const [s, watched, st, hello] = await Promise.all([call('settings:get'), call('watch:list'), call('stats'), call('hello:state')]);
+  const [s, watched, st, hello, state, place] = await Promise.all([call('settings:get'), call('watch:list'), call('stats'), call('hello:state'), call('vault:state'), call('storage:get')]);
+  app.config = { ...app.config, ...s, protection: state.protection };
+  app.showLock();
+  const mode = state.protection;
+  const inFolder = s.storage === 'folder';
   const { choices } = app.config;
   const days = { 0: 'Only by hand', 1: 'Every day', 7: 'Every week', 30: 'Every month' };
-  page.innerHTML = `<div class="page-head"><h1>Settings</h1><span class="muted small">BoniDMS ${esc(app.config.version)}</span></div>
+  page.innerHTML = L`<div class="page-head"><h1>Settings</h1><span class="muted small">BoniDMS ${esc(app.config.version)}</span></div>
+    ${card('Where documents are kept', 'folder', `
+      ${row(inFolder ? 'Normal folder' : 'Encrypted vault', inFolder ? place.folderRoot : app.config.dir, btn('storage', 'Change…', 'folder'))}
+      ${place.offline ? L`<p class="danger-text small">${esc(t('The folder is not available. Is the drive connected? BoniDMS files your documents as soon as it is back.'))}</p>` : ''}
+      ${place.missing ? L`<p class="danger-text small">${esc(t('Files that are no longer in their folder: {n}. They were moved or deleted outside BoniDMS.', { n: place.missing }))}</p>` : ''}
+      ${place.stuck ? L`<p class="danger-text small">${esc(t('Files that could not be moved yet: {n}. They may be open in another program. BoniDMS tries again.', { n: place.stuck }))}</p>` : ''}
+      ${inFolder ? row('File names', s.naming === 'pattern' ? s.namePattern : 'Original names', '') : ''}
+      ${sel('importMode', s, 'When you add documents', '', [['copy', 'Copy them'], ['move', 'Move them (originals go to the Recycle Bin)']])}
+      ${row('Categories', 'Names, short codes and the words they are recognised by.', btn('types', 'Edit…', 'grid'))}`)}
     ${card('Security', 'shield', `
-      ${row('Master password', 'Encrypts everything. Nobody can reset it without your recovery key.', btn('password', 'Change…', 'key'))}
+      ${mode === 'none' ? L`<div class="warn">BoniDMS has no protection. Anyone who uses your Windows account can open it.</div>` : ''}
+      ${row('Protection', { password: 'Password', hello: 'Fingerprint, face or Windows PIN', none: 'No protection' }[mode] || 'Password', btn('protect', 'Change…', 'shield'))}
+      ${mode === 'password' ? row('Master password', 'Nobody can reset it without your recovery key.', btn('password', 'Change…', 'key')) : ''}
       ${row('Recovery key', 'Create a new one if the old key was lost or seen by someone.', btn('recovery', 'New key…', 'key'))}
-      ${row('Unlock with Windows Hello', hello.available ? `Fingerprint, face or Windows PIN, on this PC only. The master password is still asked every ${hello.everyDays} days.` : 'Not available: set up a fingerprint, face or PIN in Windows Settings → Accounts → Sign-in options.', `<button class="switch" role="switch" aria-checked="${hello.on}" data-do="hello" aria-label="Unlock with Windows Hello" ${hello.available || hello.on ? '' : 'disabled'}></button>`)}
-      ${sel('autoLockMinutes', s, 'Lock when not used', 'BoniDMS forgets all keys and closes the vault.', choices.autoLockMinutes.map((m) => [m, `After ${plural(m, 'minute')}`]))}
-      ${sw('lockOnScreenLock', s, 'Lock together with Windows', 'Also locks whenever the PC goes to sleep.')}
+      ${mode !== 'password' ? '' : row('Unlock with Windows Hello', hello.available ? t('Fingerprint, face or Windows PIN, on this PC only. The master password is still asked every {n} days.', { n: hello.everyDays }) : 'Not available: set up a fingerprint, face or PIN in Windows Settings → Accounts → Sign-in options.', L`<button class="switch" role="switch" aria-checked="${hello.on}" data-do="hello" aria-label="Unlock with Windows Hello" ${hello.available || hello.on ? '' : 'disabled'}></button>`)}
+      ${mode === 'none' ? '' : sel('autoLockMinutes', s, 'Lock when not used', 'BoniDMS forgets all keys and closes the vault.', choices.autoLockMinutes.map((m) => [m, t('After {n}', { n: plural(m, 'minute') })]))}
+      ${mode === 'none' ? '' : sw('lockOnScreenLock', s, 'Lock together with Windows', 'Also locks whenever the PC goes to sleep.')}
       ${sw('hideFromCapture', s, 'Hide from screenshots', 'The window stays black in screenshots, screen sharing and Windows Recall.')}
-      ${row('Check the vault', st.lastCheck ? `Last check ${formatTime(st.lastCheck.at)}: ${st.lastCheck.problems.length ? plural(st.lastCheck.problems.length, 'problem') : `${plural(st.lastCheck.files, 'file')}, all fine`}` : 'Reads every document and compares it with its fingerprint.', btn('verify', 'Check now', 'shield'))}
+      ${row('Check the vault', st.lastCheck ? t(st.lastCheck.problems.length ? 'Last check {time}. Problems: {n}' : 'Last check {time}. All fine: {n}', { time: formatTime(st.lastCheck.at), n: st.lastCheck.problems.length ? num(st.lastCheck.problems.length) : plural(st.lastCheck.files, 'file') }) : 'Reads every document and compares it with its fingerprint.', btn('verify', 'Check now', 'shield'))}
       ${st.lastCheck?.problems.length ? `<ul>${st.lastCheck.problems.slice(0, 20).map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
       ${row('Check the program', 'Compares the installed files with the original build.', btn('program', 'Check now', 'shield'))}
       ${row('Activity log', 'Who did what and when: unlocking, exporting, deleting …', btn('activity', 'Show', 'list'))}`)}
     ${card('Backup', 'drive', `
       ${row('Backup folder', s.backupDir || 'None yet. Choose another drive, so that your documents survive a broken disk. Backups are encrypted.', btn('backupDir', s.backupDir ? 'Change…' : 'Choose…', 'folder'))}
       ${sel('backupEveryDays', s, 'Automatic backup', '', choices.backupEveryDays.map((d) => [d, days[d]]))}
-      ${sel('backupKeep', s, 'Keep', 'Older states you can go back to.', choices.backupKeep.map((n) => [n, `${n} backups`]))}
+      ${sel('backupKeep', s, 'Keep', 'Older states you can go back to.', choices.backupKeep.map((n) => [n, plural(n, 'backup')]))}
       ${row('Last backup', st.lastBackup ? `${formatTime(st.lastBackup.at)}, ${plural(st.lastBackup.files, 'file')}` : 'Never', btn('backup', 'Back up now', 'save'))}
-      ${row('Export everything', 'A normal folder with all documents, a list and all details. Not encrypted!', btn('exportAll', 'Export…', 'download'))}`)}
-    ${card('Adding documents', 'inbox', `
+      ${row('Export everything', 'A normal folder with all documents, a list and all details. Not encrypted!', btn('exportAll', 'Export…', 'download'))}
+      ${row('Restore a backup', 'Goes back to an earlier state. Your current one is kept in a separate folder.', btn('restore', 'Restore…', 'undo'))}`)}
+    ${card('Adding documents', 'inbox', L`
       <p class="small">Watched folders: new documents there (from a scanner or your downloads) are added by themselves while BoniDMS is unlocked.</p>
-      ${watched.map((w) => `<div class="set-row" data-watch="${w.id}"><div class="t"><b>${esc(w.path)}</b>${w.offline ? '<span class="danger-text">Not available</span>' : ''}</div><select data-after aria-label="After adding"><option value="keep">Keep the original</option><option value="trash" ${w.after === 'trash' ? 'selected' : ''}>Move the original to the Recycle Bin</option></select><button class="btn-ghost icon-btn" data-unwatch aria-label="Stop watching">${icon('x', 16)}</button></div>`).join('')}
+      ${watched.map((w) => L`<div class="set-row" data-watch="${w.id}"><div class="t"><b>${esc(w.path)}</b>${w.offline ? L`<span class="danger-text">Not available</span>` : ''}</div><select data-after aria-label="After adding"><option value="keep">Keep the original</option><option value="trash" ${w.after === 'trash' ? 'selected' : ''}>Move the original to the Recycle Bin</option></select><button class="btn-ghost icon-btn" data-unwatch aria-label="Stop watching">${icon('x', 16)}</button></div>`).join('')}
       <div class="set-row">${btn('watch', 'Watch a folder…', 'plus')}</div>
-      ${sw('autoFill', s, 'Fill in details', 'Finds date, sender, amount, type and due date in new documents and learns from the ones you filed.')}
+      ${sw('autoFill', s, 'Fill in details', 'Finds date, sender, amount, category and due date in new documents and learns from the ones you filed.')}
       ${row('Rules', 'Your own “when … then …” instructions for new documents.', btn('rules', 'Edit rules', 'rules'))}`)}
     ${card('Reading', 'text', `
       ${sw('ocr', s, 'Read scans and photos (OCR)', 'Runs on this PC only.')}
-      ${row('Languages in your documents', 'Choose up to four. Fewer is faster and more accurate.', `<div class="chips">${choices.ocrLangs.map((l) => `<button class="chip" data-lang="${l.id}" aria-pressed="${s.ocrLangs.includes(l.id)}">${esc(l.label)}</button>`).join('')}</div>`)}
+      ${row('Languages in your documents', 'Choose up to four. Fewer is faster and more accurate.', L`<div class="chips">${choices.ocrLangs.map((l) => L`<button class="chip" data-lang="${l.id}" aria-pressed="${s.ocrLangs.includes(l.id)}">${esc(t(l.label))}</button>`).join('')}</div>`)}
       ${sel('dayFirst', s, 'Dates like 03/04/2025', '', [[true, 'Day first (3 April)'], [false, 'Month first (March 4)']])}
       ${sel('currency', s, 'Usual currency', '', choices.currency.map((c) => [c, c]))}`)}
     ${card('Appearance and export', 'settings', `
+      ${row('Language', '', L`<select id="ui-lang" aria-label="${esc(t('Language'))}">${languages.map((l) => `<option value="${l.id}" ${l.id === lang ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select>`)}
       ${sel('theme', s, 'Theme', '', [['system', 'Same as Windows'], ['light', 'Light'], ['dark', 'Dark']])}
-      ${row('File names when exporting', 'Possible parts: {date} {year} {title} {correspondent} {type} {folder} {ref} {id}', `<input type="text" data-text="exportPattern" value="${esc(s.exportPattern)}" maxlength="120" style="width:280px" aria-label="File names when exporting">`)}`)}
+      ${row('File names when exporting', [t('Possible parts:'), ...PARTS].join(' '), L`<input type="text" data-text="exportPattern" value="${esc(s.exportPattern)}" maxlength="120" style="width:280px" aria-label="${esc(t('File names when exporting'))}">`)}`)}
     <div class="note">${icon('lock', 18)}<span>BoniDMS works without internet. It has no account, no cloud and no telemetry. Your vault: ${esc(app.config.dir)}</span></div>
     <div class="note"><span>BoniDMS ${esc(app.config.version)} by Bonifatus.</span><button class="btn-outline btn-sm" data-open-text="PRIVACY.txt">Privacy</button><button class="btn-outline btn-sm" data-open-text="THIRD-PARTY-NOTICES.txt">Licences</button></div>`;
   fillIcons(page);
@@ -62,15 +80,16 @@ export async function settings(app) {
     return again();
   };
   page.onchange = async (e) => {
-    const t = e.target;
-    if (t.dataset.select) {
-      const k = t.dataset.select;
+    const el = e.target;
+    if (el.id === 'ui-lang') return void attempt(() => call('i18n:set', el.value));
+    if (el.dataset.select) {
+      const k = el.dataset.select;
       const was = s[k];
-      await set({ [k]: typeof was === 'number' ? Number(t.value) : typeof was === 'boolean' ? t.value === 'true' : t.value });
-    } else if (t.dataset.text) await set({ [t.dataset.text]: t.value });
-    else if (t.dataset.after !== undefined) {
-      if (t.value === 'trash' && !(await confirmBox('Move originals to the Recycle Bin?', 'Each file is removed from this folder after BoniDMS has stored it and read it back without differences.', 'Yes, move them', false))) return again();
-      await attempt(() => call('watch:after', Number(t.closest('[data-watch]').dataset.watch), t.value));
+      await set({ [k]: typeof was === 'number' ? Number(el.value) : typeof was === 'boolean' ? el.value === 'true' : el.value });
+    } else if (el.dataset.text) await set({ [el.dataset.text]: el.value });
+    else if (el.dataset.after !== undefined) {
+      if (el.value === 'trash' && !(await confirmBox('Move originals to the Recycle Bin?', 'Each file is removed from this folder after BoniDMS has stored it and read it back without differences.', 'Yes, move them', false))) return again();
+      await attempt(() => call('watch:after', Number(el.closest('[data-watch]').dataset.watch), el.value));
     }
     return undefined;
   };
@@ -96,11 +115,16 @@ export async function settings(app) {
   };
 }
 
+const PARTS = ['{date}', '{year}', '{title}', '{correspondent}', '{category}', '{folder}', '{ref}', '{id}'];
+const hasPassword = (app) => app.config.protection === 'password';
+const currentPassword = () => L`<label class="field"><span>Current password</span><input type="password" autocomplete="current-password"></label>`;
+const backupDone = (r) => toast(r.missing ? t('Backup complete, but files are missing from their folder: {n}', { n: num(r.missing) }) : t('Backup complete: {n}', { n: plural(r.files, 'file') }), { long: !!r.missing });
+
 const actions = {
   async password() {
     const ok = await dialog({
       title: 'Change master password',
-      body: `<label class="field"><span>Current password</span><input type="password" id="p0" autocomplete="current-password"></label><label class="field"><span>New password</span><input type="password" id="p1" autocomplete="new-password"></label>${passwordParts.strengthBar}<label class="field"><span>Repeat new password</span><input type="password" id="p2" autocomplete="new-password"></label>`,
+      body: L`<label class="field"><span>Current password</span><input type="password" id="p0" autocomplete="current-password"></label><label class="field"><span>New password</span><input type="password" id="p1" autocomplete="new-password"></label>${passwordParts.strengthBar}<label class="field"><span>Repeat new password</span><input type="password" id="p2" autocomplete="new-password"></label>`,
       ok: 'Change',
       setup: (d) => passwordParts.watchStrength($('#p1', d)),
       read: async (d) => {
@@ -120,53 +144,100 @@ const actions = {
     }
     const ok = await dialog({
       title: 'Unlock with Windows Hello',
-      body: '<p class="muted">Enter your master password. Windows then asks for your fingerprint, face or PIN to set up a key that only this PC can use.</p><label class="field"><span>Master password</span><input type="password" autocomplete="current-password"></label>',
+      body: L`<p class="muted">Enter your master password. Windows then asks for your fingerprint, face or PIN to set up a key that only this PC can use.</p>${currentPassword()}`,
       ok: 'Turn on',
       read: async (d) => (await call('hello:on', $('input', d).value), true),
     });
     if (ok) toast('Windows Hello is on. Keep your master password: it is still needed on other PCs and every few weeks.', { long: true });
     return again();
   },
-  async recovery() {
+  async recovery(app) {
     let key = null;
-    const ok = await dialog({ title: 'New recovery key', body: '<p class="muted">The old key stops working. Enter your master password to continue.</p><label class="field"><span>Master password</span><input type="password" autocomplete="current-password"></label>', ok: 'Create', read: async (d) => ((key = await call('vault:renewRecovery', $('input', d).value)), true) });
+    const ok = await dialog({ title: 'New recovery key', body: L`<p class="muted">The old key stops working.</p>${hasPassword(app) ? currentPassword() : ''}`, ok: 'Create', read: async (d) => ((key = await call('vault:renewRecovery', $('input', d)?.value ?? null)), true) });
     if (!ok) return;
     await dialog({
-      title: 'Your new recovery key', body: `<div class="recovery">${esc(key)}</div><div class="warn">Print it or keep it in a password manager, not on this PC. It is shown only now.</div><button type="button" class="btn-outline" id="rk-save" style="align-self:flex-start">Save as file…</button>`, ok: 'I have stored it', cancel: null,
+      title: 'Your new recovery key', body: L`<div class="recovery">${esc(key)}</div><div class="warn">Print it or keep it in a password manager, not on this PC. It is shown only now.</div><button type="button" class="btn-outline" id="rk-save" style="align-self:flex-start">Save as file…</button>`, ok: 'I have stored it', cancel: null,
       setup: (d) => ($('#rk-save', d).onclick = () => call('vault:saveRecovery', key).catch((e) => toast(e.message))),
     });
     key = null;
   },
   async verify(app, again) {
     const r = await call('vault:verify');
-    toast(r.problems.length ? `${plural(r.problems.length, 'problem')} found` : `${plural(r.files, 'file')} checked, all fine`, { long: true });
+    toast(r.problems.length ? t('Problems found: {n}', { n: num(r.problems.length) }) : t('Checked, all fine: {n}', { n: plural(r.files, 'file') }), { long: true });
     again();
   },
   async program() {
     const r = await call('app:verify');
-    if (r.status === 'skipped') toast(`Not checked: ${r.reason}.`, { long: true });
-    else if (r.status === 'ok') toast(`All ${r.files} program files are original.`, { long: true });
-    else await dialog({ title: 'The program files differ', body: `<p>${esc(r.reason || 'Please download BoniDMS again and reinstall it. Your documents stay.')}</p><p class="muted small">${['changed', 'missing', 'extra'].filter((k) => r[k].length).map((k) => `${k}: ${esc(r[k].slice(0, 8).join(', '))}`).join('<br>')}</p>`, ok: 'Close', cancel: null });
+    if (r.status === 'skipped') toast(t('Not checked: {reason}.', { reason: t(r.reason) }), { long: true });
+    else if (r.status === 'ok') toast(t('All {n} program files are original.', { n: num(r.files) }), { long: true });
+    else await dialog({ title: 'The program files differ', body: L`<p>${esc(t(r.reason || 'Please download BoniDMS again and reinstall it. Your documents stay.'))}</p><p class="muted small">${[['changed', 'changed'], ['missing', 'missing'], ['extra', 'added']].filter(([k]) => r[k].length).map(([k, l]) => `${esc(t(l))}: ${esc(r[k].slice(0, 8).join(', '))}`).join('<br>')}</p>`, ok: 'Close', cancel: null });
   },
   activity: (app) => app.go('activity'),
   rules: (app) => app.go('rules'),
+  types: (app) => app.go('types'),
+  async restore() {
+    if (await confirmBox('Restore a backup?', 'BoniDMS closes your documents and shows the restore screen. Your current state is kept.', 'Continue', false)) await call('vault:toRestore');
+  },
+  async storage(app, again) {
+    const o = await call('storage:get');
+    const patch = await dialog({
+      title: 'Where documents are kept', wide: true, ok: 'Apply',
+      body: L`<div class="choices">${storageCards(o.storage)}</div>
+        <div data-for="folder" class="form">${folderForm(o, o.storage !== 'folder')}</div>
+        <p class="muted small">Documents that are already in BoniDMS move to the new place. This can take a while.</p>`,
+      setup: (d) => {
+        wireFolder(d);
+        follow(d, 'storage');
+      },
+      read: (d) => (chosen(d, 'storage') === 'folder' ? { storage: 'folder', ...readFolder(d) } : { storage: 'vault' }),
+    });
+    if (!patch) return;
+    toast('Moving your documents…', { long: true });
+    const r = await call('storage:set', patch);
+    app.config = { ...app.config, ...(await call('settings:get')) };
+    await app.refreshNames();
+    toast(r.stuck || r.offline ? 'Some files could not be moved yet. BoniDMS tries again by itself.' : t('Done. Files moved: {n}', { n: num(r.moved) }), { long: true });
+    again();
+  },
+  async protect(app, again) {
+    const hello = await call('hello:state');
+    const ok = await dialog({
+      title: 'How BoniDMS is protected', wide: true, ok: 'Apply',
+      body: L`${hasPassword(app) ? currentPassword() : ''}<div class="choices">${protectCards(app.config.protection, hello.available)}</div>
+        <div data-for="password" class="form"><label class="field"><span>New password</span><input type="password" id="p1" autocomplete="new-password"></label>${passwordParts.strengthBar}<label class="field"><span>Repeat new password</span><input type="password" id="p2" autocomplete="new-password"></label></div>
+        <div data-for="none" class="form">${openRisks()}</div><p class="muted small">Your recovery key stays valid.</p>`,
+      setup: (d) => {
+        passwordParts.watchStrength($('#p1', d));
+        follow(d, 'protect');
+      },
+      read: async (d) => {
+        const protect = chosen(d, 'protect');
+        if (protect === 'password' && $('#p1', d).value !== $('#p2', d).value) throw new Error('The two new passwords are different.');
+        await call('protect:set', { protect, password: $('#p1', d).value, acceptOpen: $('#p-accept', d).checked }, $('input[autocomplete=current-password]', d)?.value ?? null);
+        return true;
+      },
+    });
+    if (ok) toast('Protection changed.');
+    again();
+  },
   async backupDir(app, again) {
     if (!(await call('backup:chooseDir'))) return;
     again();
     const r = await call('backup:run');
-    toast(`Backup complete: ${plural(r.files, 'file')}`);
+    backupDone(r);
     again();
   },
   async backup(app, again) {
     const r = await call('backup:run');
-    toast(`Backup complete: ${plural(r.files, 'file')}, ${r.copied} new`);
+    backupDone(r);
     again();
   },
-  async exportAll() {
-    const pw = await ask({ title: 'Export everything', label: 'Master password', password: true, ok: 'Continue', hint: 'The exported documents are not encrypted. Delete them when you no longer need them.' });
+  async exportAll(app) {
+    const hint = 'The exported documents are not encrypted. Delete them when you no longer need them.';
+    const pw = hasPassword(app) ? await ask({ title: 'Export everything', label: 'Master password', password: true, ok: 'Continue', hint }) : await confirmBox('Export everything', hint, 'Continue', false);
     if (!pw) return;
-    const n = await call('export:all', pw);
-    if (n !== null) toast(`${plural(n, 'document')} exported`);
+    const n = await call('export:all', hasPassword(app) ? pw : null);
+    if (n !== null) toast(t('Exported: {n}. The copies are not encrypted.', { n: plural(n, 'document') }));
   },
   async watch(app, again) {
     if (await call('watch:add')) again();

@@ -3,6 +3,7 @@
 import { $, $$, attempt, call, confirmBox, dialog, esc, fillIcons, formatBytes, formatDay, formatTime, h, money, pageUrl, parseMoney, plural, toast, today } from './util.js';
 import { icon } from './icons.js';
 import { showMenu } from './menu.js';
+import { L, t } from './i18n.js';
 import { actionName } from './pages.js';
 
 const view = $('#view-doc');
@@ -50,7 +51,7 @@ export class DocView {
   build() {
     const d = this.doc;
     const pos = this.app.position(d.id);
-    view.innerHTML = `
+    view.innerHTML = L`
       <header class="toolbar doc-bar">
         <button class="btn-ghost icon-btn" data-a="back" title="Back (Esc)" aria-label="Back"><span data-icon="back"></span></button>
         <div class="ttl"><b></b><span></span></div>
@@ -75,9 +76,9 @@ export class DocView {
     fillIcons(view);
     view.onclick = (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
-      const t = e.target.closest('[data-tab]')?.dataset.tab;
+      const tab = e.target.closest('[data-tab]')?.dataset.tab;
       if (a) this.act(a, e.target.closest('[data-a]'));
-      if (t) this.setTab(t);
+      if (tab) this.setTab(tab);
     };
     this.#head();
     this.setTab(this.tab);
@@ -86,14 +87,14 @@ export class DocView {
   #head() {
     const d = this.doc;
     $('.ttl b', view).textContent = d.title;
-    $('.ttl span', view).textContent = [this.version !== d.version ? `Version ${this.version} (older)` : '', d.fileName, formatBytes(d.size)].filter(Boolean).join(' · ');
+    $('.ttl span', view).textContent = [this.version !== d.version ? t('Version {n} (older)', { n: this.version }) : '', d.fileName, formatBytes(d.size)].filter(Boolean).join(' · ');
   }
   #foot() {
     const d = this.doc;
     const foot = $('.side-foot', view);
-    foot.innerHTML = d.deletedAt ? `<button class="btn-primary" data-a="restore"><span data-icon="undo" data-size="16"></span>Restore from trash</button>`
-      : d.inbox ? `<button class="btn-primary" data-a="file"><span data-icon="check" data-size="16"></span>Looks good – file it</button>`
-        : `<button class="btn-outline" data-a="unfile"><span data-icon="inbox" data-size="16"></span>Back to inbox</button>`;
+    foot.innerHTML = d.deletedAt ? L`<button class="btn-primary" data-a="restore"><span data-icon="undo" data-size="16"></span>Restore from trash</button>`
+      : d.inbox ? L`<button class="btn-primary" data-a="file"><span data-icon="check" data-size="16"></span>Looks good – file it</button>`
+        : L`<button class="btn-outline" data-a="unfile"><span data-icon="inbox" data-size="16"></span>Back to inbox</button>`;
     fillIcons(foot);
   }
 
@@ -108,13 +109,13 @@ export class DocView {
       ({ pages } = await call('view:open', doc.id, version));
     } catch (e) {
       if (this.visit !== visit || e.code === 'locked') return;
-      box.innerHTML = `<div class="doc-none">${icon('file', 48)}<p>${esc(e.message)}</p><button class="btn-primary" data-a="external">${icon('external', 16)}Open in app</button></div>`;
+      box.innerHTML = L`<div class="doc-none">${icon('file', 48)}<p>${esc(e.message)}</p><button class="btn-primary" data-a="external">${icon('external', 16)}Open in app</button></div>`;
       return;
     }
     if (this.visit !== visit) return;
     this.pages = pages;
     box.innerHTML = '';
-    for (const [i] of pages.entries()) box.append(h(`<div class="dpage" data-p="${i}"></div>`));
+    for (const [i] of pages.entries()) box.append(h(L`<div class="dpage" data-p="${i}"></div>`));
     this.observer = new IntersectionObserver((list) => list.forEach((x) => (x.isIntersecting ? this.#drawPage(x.target) : this.#dropPage(x.target))), { root: box, rootMargin: '600px 0px' });
     this.#size();
     $$('.dpage', box).forEach((p) => this.observer.observe(p));
@@ -151,7 +152,7 @@ export class DocView {
     const { doc, version, visit } = this;
     const page = Number(p.dataset.p);
     const img = new Image();
-    img.alt = `Page ${page + 1}`;
+    img.alt = t('Page {n}', { n: page + 1 });
     img.draggable = false;
     img.src = pageUrl(doc.id, version, page, p.clientWidth * window.devicePixelRatio);
     img.onload = () => {
@@ -204,6 +205,8 @@ export class DocView {
       if (this.doc?.id !== id) return;
       this.doc = await call('docs:get', id);
       this.#head();
+      const place = $('#d-place', view);
+      if (place) place.innerHTML = this.#place();
       this.app.afterChange();
     }));
     return this.saving;
@@ -213,19 +216,20 @@ export class DocView {
     const d = this.doc;
     const { names, folderOptions, config } = this.app;
     const list = (id, kind) => `<datalist id="${id}">${names[kind].map((n) => `<option value="${esc(n.name)}"></option>`).join('')}</datalist>`;
-    body.innerHTML = `
-      ${d.problem ? `<div class="warn">${esc(d.problem)}</div>` : ''}${d.state === 'pending' ? '<div class="note">The text is being read. Details are filled in by themselves.</div>' : ''}
+    body.innerHTML = L`
+      ${d.problem ? L`<div class="warn">${esc(t(d.problem))}</div>` : ''}${d.state === 'pending' ? L`<div class="note">The text is being read. Details are filled in by themselves.</div>` : ''}
       <label class="field"><span>Title</span><input data-f="title" value="${esc(d.title)}" maxlength="300"></label>
       <label class="field"><span>Correspondent</span><input data-f="correspondent" list="dl-corr" value="${esc(d.correspondent)}" placeholder="Who is it from?" maxlength="120"></label>${list('dl-corr', 'correspondent')}
       <div class="two">
-        <label class="field"><span>Type</span><input data-f="type" list="dl-type" value="${esc(d.type)}" maxlength="120"></label>${list('dl-type', 'type')}
-        <label class="field"><span>Folder</span><select data-f="folderId"><option value="">No folder</option>${folderOptions(d.folderId)}</select></label>
+        <label class="field"><span>Category</span><input data-f="type" list="dl-type" value="${esc(d.type)}" maxlength="120"></label>${list('dl-type', 'type')}
+        ${this.app.inFolder() ? '' : L`<label class="field"><span>Folder</span><select data-f="folderId"><option value="">No folder</option>${folderOptions(d.folderId)}</select></label>`}
       </div>
+      <div class="place" id="d-place">${this.#place()}</div>
       <div class="two">
         <label class="field"><span>Document date</span><input type="date" data-f="docDate" value="${esc(d.docDate)}"></label>
         <label class="field"><span>Due date</span><input type="date" data-f="dueDate" value="${esc(d.dueDate)}"></label>
       </div>
-      ${d.dueDate ? `<label class="check"><input type="checkbox" data-f="dueDone" ${d.dueDone ? 'checked' : ''}><span>Done (paid, answered, cancelled …)</span></label>` : ''}
+      ${d.dueDate ? L`<label class="check"><input type="checkbox" data-f="dueDone" ${d.dueDone ? 'checked' : ''}><span>Done (paid, answered, cancelled …)</span></label>` : ''}
       <div class="two">
         <label class="field"><span>Amount</span><input data-f="amount" inputmode="decimal" value="${d.amount == null ? '' : esc(money(d.amount, null))}"></label>
         <label class="field"><span>Currency</span><select data-f="currency">${[...new Set([d.currency || config.currency, ...config.choices.currency])].map((c) => `<option ${c === (d.currency || config.currency) ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
@@ -235,20 +239,20 @@ export class DocView {
         <label class="field"><span>IBAN</span><input data-f="iban" value="${esc(d.iban)}" maxlength="42"></label>
       </div>
       <h3>Tags</h3>
-      <div class="chips">${d.tags.map((t) => `<span class="chip"><span>${esc(t)}</span><button class="x" data-untag="${esc(t)}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join('')}<input class="tag-add" list="dl-tag" placeholder="Add tag…" maxlength="60" aria-label="Add tag"></div>${list('dl-tag', 'tag')}
+      <div class="chips">${d.tags.map((x) => L`<span class="chip"><span>${esc(x)}</span><button class="x" data-untag="${esc(x)}" aria-label="Remove tag ${esc(x)}">×</button></span>`).join('')}<input class="tag-add" list="dl-tag" placeholder="Add tag…" maxlength="60" aria-label="Add tag"></div>${list('dl-tag', 'tag')}
       <label class="field"><span>Notes</span><textarea data-f="notes" maxlength="20000">${esc(d.notes)}</textarea></label>
       <h3>Own fields</h3>
-      <div class="mini">${d.fields.map((f) => `<div class="mrow"><span><span class="muted">${esc(f.name)}:</span> ${esc(f.value)}</span><button class="link-btn" data-field="${esc(f.name)}">Edit</button></div>`).join('')}<button class="link-btn" data-field="">Add field…</button></div>
+      <div class="mini">${d.fields.map((f) => L`<div class="mrow"><span><span class="muted">${esc(f.name)}:</span> ${esc(f.value)}</span><button class="link-btn" data-field="${esc(f.name)}">Edit</button></div>`).join('')}<button class="link-btn" data-field="">Add field…</button></div>
       <h3>Linked documents</h3>
-      <div class="mini">${d.links.map((l) => `<div class="mrow"><button class="link-btn" data-go="${l.id}">${esc(l.title)}</button><button class="link-btn" data-unlink="${l.id}" aria-label="Remove link">×</button></div>`).join('')}<button class="link-btn" data-linkto>Link a document…</button></div>
+      <div class="mini">${d.links.map((l) => L`<div class="mrow"><button class="link-btn" data-go="${l.id}">${esc(l.title)}</button><button class="link-btn" data-unlink="${l.id}" aria-label="Remove link">×</button></div>`).join('')}<button class="link-btn" data-linkto>Link a document…</button></div>
       <h3>Similar documents</h3><div class="mini" id="similar"><span class="muted small">Looking…</span></div>
       <h3>Protection</h3>
       <label class="field"><span>Cannot be deleted before</span><input type="date" data-f="protectedUntil" min="${today()}" value="${esc(d.protectedUntil)}"></label>`;
     for (const el of $$('[data-f]', body)) el.onchange = () => this.#field(el);
     $('.tag-add', body).onchange = async (e) => {
-      const t = e.target.value.trim();
-      if (!t) return;
-      await this.save({ addTags: [t] });
+      const tag = e.target.value.trim();
+      if (!tag) return;
+      await this.save({ addTags: [tag] });
       await this.app.refreshNames();
       this.setTab('details');
       $('.tag-add', view)?.focus();
@@ -256,8 +260,15 @@ export class DocView {
     body.onclick = (e) => this.#detailClick(e);
     call('docs:similar', d.id).then((l) => {
       const box = $('#similar');
-      if (this.doc?.id === d.id && box) box.innerHTML = l.map((x) => `<div class="mrow"><button class="link-btn" data-go="${x.id}">${esc(x.title)}</button><span class="muted small">${esc(formatDay(x.docDate))}</span></div>`).join('') || '<span class="muted small">None found.</span>';
+      if (this.doc?.id === d.id && box) box.innerHTML = l.map((x) => L`<div class="mrow"><button class="link-btn" data-go="${x.id}">${esc(x.title)}</button><span class="muted small">${esc(formatDay(x.docDate))}</span></div>`).join('') || L`<span class="muted small">None found.</span>`;
     }, () => {});
+  }
+
+  /** Normal folder: where the file is, and where it goes when the document is filed. */
+  #place() {
+    const { place, inbox } = this.doc;
+    if (!place) return '';
+    return inbox ? L`Will be filed as <b>${esc(place.target)}</b>` : L`Filed as <b>${esc(place.target)}</b>`;
   }
 
   async #field(el) {
@@ -274,7 +285,7 @@ export class DocView {
       return void (el.value = val === null ? '' : money(val, null));
     }
     if (k === 'currency' && this.doc.amount == null) return undefined;
-    if (k === 'protectedUntil' && val && !(await confirmBox('Protect this document?', `It cannot be deleted before ${formatDay(val)}. The date can be moved later, but not earlier.`, 'Protect', false))) return void (el.value = this.doc.protectedUntil || '');
+    if (k === 'protectedUntil' && val && !(await confirmBox('Protect this document?', t('It cannot be deleted before {day}. The date can be moved later, but not earlier.', { day: formatDay(val) }), 'Protect', false))) return void (el.value = this.doc.protectedUntil || '');
     if (k === 'folderId') val = val ? Number(val) : null;
     await this.save({ [k]: val === '' && k !== 'notes' ? null : val });
     if (k === 'dueDate' || k === 'protectedUntil') this.setTab('details');
@@ -302,8 +313,8 @@ export class DocView {
       const known = await call('names:list', 'field');
       const r = await dialog({
         title: name ? 'Edit field' : 'Add field',
-        body: `<label class="field"><span>Name</span><input id="f-name" list="f-names" maxlength="60" value="${esc(name)}" ${name ? 'disabled' : ''}></label><datalist id="f-names">${known.map((n) => `<option value="${esc(n.name)}">`).join('')}</datalist>
-          <label class="field"><span>Value${name ? ' (empty to remove)' : ''}</span><input id="f-val" maxlength="1000" value="${esc(old?.value)}"></label>`,
+        body: L`<label class="field"><span>Name</span><input id="f-name" list="f-names" maxlength="60" value="${esc(name)}" ${name ? 'disabled' : ''}></label><datalist id="f-names">${known.map((n) => `<option value="${esc(n.name)}">`).join('')}</datalist>
+          <label class="field"><span>${esc(t(name ? 'Value (empty to remove)' : 'Value'))}</span><input id="f-val" maxlength="1000" value="${esc(old?.value)}"></label>`,
         read: () => {
           const n = $('#f-name').value.trim();
           if (!n) throw new Error('Please enter a name.');
@@ -318,13 +329,13 @@ export class DocView {
 
   async #text(body) {
     const { doc, visit } = this;
-    const t = await call('docs:text', doc.id).catch(() => '');
+    const text = await call('docs:text', doc.id).catch(() => '');
     if (this.visit !== visit || this.tab !== 'text') return;
-    body.innerHTML = `<div class="gate-links"><span class="muted small">${doc.ocr ? 'Recognised from the picture (OCR)' : 'Text of the document'}</span><button class="link-btn">Copy all</button></div><div class="plain"></div>`;
-    $('.plain', body).textContent = t.trim() || 'No text was found in this document.';
+    body.innerHTML = L`<div class="gate-links"><span class="muted small">${esc(t(doc.ocr ? 'Recognised from the picture (OCR)' : 'Text of the document'))}</span><button class="link-btn">Copy all</button></div><div class="plain"></div>`;
+    $('.plain', body).textContent = text.trim() || t('No text was found in this document.');
     $('button', body).onclick = async () => {
-      if (!t.trim()) return;
-      await attempt(() => call('clipboard:write', t));
+      if (!text.trim()) return;
+      await attempt(() => call('clipboard:write', text));
       toast('Copied');
     };
   }
@@ -333,11 +344,11 @@ export class DocView {
     const { doc, visit } = this;
     const log = await call('docs:activity', doc.id).catch(() => []);
     if (this.visit !== visit || this.tab !== 'history') return;
-    body.innerHTML = `<h3>Versions</h3><div class="mini">${doc.versions.map((v) => `<div class="mrow"><button class="link-btn" data-v="${v.n}">Version ${v.n}${v.n === doc.version ? ' (current)' : ''}</button><span class="muted small">${esc(formatTime(v.createdAt))} · ${esc(formatBytes(v.size))}</span></div>${v.note ? `<span class="muted small">${esc(v.note)}</span>` : ''}`).join('')}</div>
-      ${this.version !== doc.version ? `<button class="btn-outline" data-use>${icon('undo', 16)}Make version ${this.version} current</button>` : ''}
+    body.innerHTML = L`<h3>Versions</h3><div class="mini">${doc.versions.map((v) => L`<div class="mrow"><button class="link-btn" data-v="${v.n}">Version ${v.n}</button>${v.n === doc.version ? L`<span class="muted small">current</span>` : ''}<span class="muted small">${esc(formatTime(v.createdAt))} · ${esc(formatBytes(v.size))}</span></div>${v.note ? L`<span class="muted small">${esc(t(v.note))}</span>` : ''}`).join('')}</div>
+      ${this.version !== doc.version ? L`<button class="btn-outline" data-use>${icon('undo', 16)}Make version ${this.version} current</button>` : ''}
       <button class="btn-outline" data-new>${icon('upload', 16)}Add a new version…</button>
-      <h3>Activity</h3><div class="mini">${log.map((a) => `<div class="mrow"><span>${esc(actionName(a.action))}${a.detail ? ` <span class="muted">${esc(a.detail)}</span>` : ''}</span><span class="muted small">${esc(formatTime(a.at))}</span></div>`).join('')}</div>
-      <h3>File</h3><p class="muted small" style="overflow-wrap:anywhere;margin:0">${esc(doc.fileName)} · ${doc.pages ? `${plural(doc.pages, 'page')} · ` : ''}added ${esc(formatTime(doc.addedAt))}<br>SHA-256 ${esc(doc.sha256)}</p>`;
+      <h3>Activity</h3><div class="mini">${log.map((a) => L`<div class="mrow"><span>${esc(actionName(a.action))}${a.detail ? L` <span class="muted">${esc(t(a.detail))}</span>` : ''}</span><span class="muted small">${esc(formatTime(a.at))}</span></div>`).join('')}</div>
+      <h3>File</h3><p class="muted small" style="overflow-wrap:anywhere;margin:0">${esc(doc.fileName)} · ${doc.pages ? `${plural(doc.pages, 'page')} · ` : ''}${esc(t('added {time}', { time: formatTime(doc.addedAt) }))}<br>SHA-256 ${esc(doc.sha256)}</p>`;
     body.onclick = async (e) => {
       const b = e.target.closest('button');
       if (b?.dataset.v) return this.open(doc.id, Number(b.dataset.v));
@@ -367,7 +378,8 @@ export class DocView {
       toast('Preparing pages…');
       await attempt(() => call('docs:print', doc.id));
     } else if (a === 'external') {
-      if (await attempt(async () => (await call('docs:openExternal', doc.id, this.version), true))) toast('Opened as a temporary copy. It is deleted when BoniDMS locks or closes.', { long: true });
+      const r = await attempt(() => call('docs:openExternal', doc.id, this.version));
+      if (r?.copy) toast('Opened as a temporary copy. It is deleted when BoniDMS locks or closes.', { long: true });
     } else if (a === 'file') {
       await this.flush();
       const last = !app.step(1, true);
@@ -383,6 +395,7 @@ export class DocView {
       this.open(doc.id);
     } else if (a === 'more') {
       showMenu(el, [
+        ...(doc.place?.file ? [{ label: 'Show in folder', icon: 'folder', run: () => attempt(() => call('docs:showInFolder', doc.id)) }] : []),
         { label: 'Export…', icon: 'download', run: () => app.exportDocs([doc.id]) },
         { label: 'Add a new version…', icon: 'upload', run: async () => (await attempt(() => call('docs:newVersion', doc.id))) && this.open(doc.id) },
         { label: 'Read text again', icon: 'refresh', run: async () => (await attempt(async () => (await call('docs:reread', [doc.id]), true))) && toast('Reading again…') },

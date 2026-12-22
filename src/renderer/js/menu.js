@@ -2,6 +2,7 @@
 import { icon } from './icons.js';
 import { call, esc } from './util.js';
 import { suggestPassword } from './gate.js';
+import { L, t } from './i18n.js';
 
 let open = null;
 
@@ -35,9 +36,9 @@ export function showMenu(anchor, items, { dark = false, align = 'left' } = {}) {
   el.innerHTML = items
     .map((it, i) => {
       if (it === 'sep') return '<div class="menu-sep" role="separator"></div>';
-      if (it.head) return `<div class="menu-head">${esc(it.head)}</div>`;
+      if (it.head) return L`<div class="menu-head">${esc(t(it.head))}</div>`;
       const ic = it.checked !== undefined ? (it.checked ? icon('check', 16) : '<span class="menu-gap"></span>') : it.icon ? icon(it.icon, 16) : '<span class="menu-gap"></span>';
-      return `<button role="menuitem" data-i="${i}"${it.disabled ? ' disabled' : ''} class="${it.danger ? 'danger' : ''}">${ic}<span>${esc(it.label)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</button>`;
+      return L`<button role="menuitem" data-i="${i}"${it.disabled ? ' disabled' : ''} class="${it.danger ? 'danger' : ''}">${ic}<span>${esc(t(it.label))}</span>${it.sub ? `<small>${esc(t(it.sub))}</small>` : ''}</button>`;
     })
     .join('');
   document.body.appendChild(el);

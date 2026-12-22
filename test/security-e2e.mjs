@@ -23,6 +23,7 @@ const x = await launch(data, { exe });
 const { app, page, call, raw } = x;
 try {
   // ---------- before unlocking ----------
+  await x.setup();
   await page.waitForSelector('#pw2');
   for (const c of ['docs:list', 'stats', 'settings:get', 'export:all', 'backup:run', 'clipboard:write', 'rules:list']) {
     const r = await raw(c, {});

@@ -23,6 +23,13 @@ function setLanguage(...wanted) {
 }
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s);
 const t = (s, vars) => fill(typeof dict[s] === 'string' ? dict[s] : s, vars);
+/** A message with a name or reason in it: “name” and (reason) are left as they are. */
+function say(s) {
+  if (typeof dict[s] === 'string') return dict[s];
+  const vars = [];
+  const key = String(s ?? '').replace(/“([^”]*)”|\(([^()]*)\)(?=\.?$)/g, (m, a, b) => (vars.push(a ?? b), m[0] === '“' ? `“{${vars.length - 1}}”` : `({${vars.length - 1}})`));
+  return typeof dict[key] === 'string' ? fill(dict[key], vars) : s;
+}
 /** Number + noun, for example tn(3, 'document'). Forms are in the dictionary under "#document". */
 function tn(n, noun) {
   const forms = dict[`#${noun}`];
@@ -30,4 +37,4 @@ function tn(n, noun) {
   return `${new Intl.NumberFormat(lang).format(n)} ${word}`;
 }
 
-module.exports = { t, tn, load, setLanguage, isLanguage, current: () => ({ lang, dict, languages: cfg.languages }) };
+module.exports = { t, tn, say, load, setLanguage, isLanguage, current: () => ({ lang, dict, languages: cfg.languages }) };

@@ -13,7 +13,7 @@ const CHANNELS = [
   'watch:list', 'watch:add', 'watch:after', 'watch:remove', 'export:docs', 'export:csv', 'export:all', 'backup:chooseDir', 'backup:run',
   'settings:get', 'settings:set', 'activity:list', 'activity:verify', 'clipboard:write', 'app:verify', 'app:openText',
   'vault:suggestPassword', 'clipboard:writeSecret', 'edit:run', 'hello:state', 'hello:on', 'hello:off', 'hello:unlock', 'hello:decline',
-  'protect:set', 'vault:autoUnlock', 'storage:pickRoot', 'storage:get', 'storage:set', 'storage:example', 'docs:showInFolder', 'types:code', 'i18n:get', 'i18n:set', 'intro:get', 'intro:hide',
+  'protect:set', 'vault:toRestore', 'vault:autoUnlock', 'storage:pickRoot', 'storage:get', 'storage:set', 'storage:example', 'docs:showInFolder', 'types:code', 'i18n:get', 'i18n:set', 'intro:get', 'intro:hide',
 ];
 const EVENTS = ['changed', 'progress', 'import', 'external', 'backup'];
 

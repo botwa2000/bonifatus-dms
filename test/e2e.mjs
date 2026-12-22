@@ -18,7 +18,17 @@ let { app, page, call } = x;
 const shot = async (n) => shots && (await page.waitForTimeout(350), page.screenshot({ path: path.join(shots, `${n}.png`) }));
 try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.isVisible())?.setSize(1360, 860));
-  await page.waitForSelector('#pw');
+  await page.waitForSelector('.intro');
+  for (let i = 1; i <= 5; i++) {
+    await shot(`00-slide-${i}`);
+    if (i < 5) await page.click('[data-intro=next]');
+  }
+  await check('five slides introduce BoniDMS', async () => (await page.locator('.intro-slide').count()) === 5 && (await page.getAttribute('.intro-slide:nth-child(5)', 'aria-hidden')) === 'false');
+  await page.click('[data-intro=next]');
+  await page.waitForSelector('input[name=storage]');
+  await shot('00-storage');
+  await x.setup();
+  await shot('00-protection');
   await page.fill('#pw', 'short');
   await check('weak password is explained', () => until(async () => (await page.textContent('.strength span')).length > 5));
   await page.click('#pw', { button: 'right' });
@@ -280,6 +290,7 @@ try {
   // A lost PC: new data folder, vault from the backup.
   x = await launch(path.join(tmp, 'data2'));
   ({ app, page, call } = x);
+  await x.skipIntro();
   await page.click('#g-restore');
   await x.choose(bak);
   await page.click('#g-find');

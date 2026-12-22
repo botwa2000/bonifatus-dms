@@ -49,13 +49,13 @@
   "vault": { "dirName": "BoniDMS vault" },
   "folder": { "inboxDir": "_Inbox", "otherCode": "OTH", "codeLength": 3, "nameChars": 140, "dirChars": 60, "settleMs": 400, "retryMs": 30000, "busyTries": 8, "busyWaitMs": 150, "refreshMs": 300000, "scanFiles": 100000 },
   "languages": [
-    { "id": "en", "label": "English" },
-    { "id": "de", "label": "Deutsch" },
-    { "id": "fr", "label": "Français" },
-    { "id": "it", "label": "Italiano" },
-    { "id": "es", "label": "Español" },
-    { "id": "ru", "label": "Русский" },
-    { "id": "uk", "label": "Українська" }
+    { "id": "en", "label": "English", "ocr": "eng" },
+    { "id": "de", "label": "Deutsch", "ocr": "deu" },
+    { "id": "fr", "label": "Français", "ocr": "fra" },
+    { "id": "it", "label": "Italiano", "ocr": "ita" },
+    { "id": "es", "label": "Español", "ocr": "spa" },
+    { "id": "ru", "label": "Русский", "ocr": "rus" },
+    { "id": "uk", "label": "Українська", "ocr": "ukr" }
   ],
   "supportUrl": "github.com/botwa2000/bonifatus-dms/issues",
   "hello": { "helper": "BoniDMSHello.exe", "keyPrefix": "BoniDMS-vault-", "timeoutMs": 120000, "passwordEveryDays": 14 },

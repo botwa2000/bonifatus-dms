@@ -266,7 +266,7 @@ async function openDoc({ bytes, kind, ext, mime, limits: lim }) {
     try {
       return openText(await officeText(bytes, ext, { maxEntries: lim.zipEntries, maxBytes: lim.zipInflatedBytes }), lim);
     } catch (e) {
-      throw new Problem(`This document could not be read (${e.message}).`);
+      throw new Problem('This document could not be read.', { cause: e });
     }
   }
   if (kind === 'rtf') return openText(rtfText(decodeText(bytes)), lim);
@@ -388,7 +388,7 @@ window.processor.onJob(async ({ id, name, data }) => {
     const result = await jobs[name](data, (p) => window.processor.progress(id, p));
     window.processor.done(id, result);
   } catch (e) {
-    window.processor.failed(id, { problem: e instanceof Problem ? e.message : null, message: String(e?.message || e).slice(0, 500) });
+    window.processor.failed(id, { problem: e instanceof Problem ? e.message : null, message: String(e?.cause?.message || e?.message || e).slice(0, 500) });
   }
 });
 window.processor.ready();

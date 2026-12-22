@@ -60,29 +60,57 @@ export async function launch(dir, { exe = null, env = {} } = {}) {
       await sleep(300);
     }
   };
-  const create = async () => {
-    await page.waitForSelector('#pw2');
-    await page.fill('#pw', PASSWORD);
-    await page.fill('#pw2', PASSWORD);
-    await page.click('button[type=submit]');
+  const submit = () => page.click('#gate button[type=submit]');
+  /** Closes the slides that introduce BoniDMS. */
+  const skipIntro = async (never = false) => {
+    await page.waitForSelector('.intro');
+    if (never) await page.check('.intro-hide');
+    await page.click('[data-intro=skip]');
+    await page.waitForSelector('.intro', { state: 'detached' });
+  };
+  /** The setup up to the choice of protection. */
+  const setup = async ({ folder = null, mode = 'copy' } = {}) => {
+    if (await page.waitForSelector('.intro, #gate:not([hidden]) form').then((el) => el.evaluate((x) => x.classList.contains('intro')))) await skipIntro();
+    await page.check(`input[name=storage][value=${folder ? 'folder' : 'vault'}]`);
+    await submit();
+    await page.waitForSelector('#s-mode');
+    if (folder) {
+      await choose(folder);
+      await page.click('#s-pick');
+      await page.waitForFunction((f) => document.querySelector('#s-root').textContent === f, folder);
+      await page.check('#s-accept');
+    }
+    await page.selectOption('#s-mode', mode);
+    await submit();
+    await page.waitForSelector('input[name=protect]');
+  };
+  const create = async ({ protect = 'password', ...where } = {}) => {
+    if (!(await page.$('input[name=protect]'))) await setup(where);
+    await page.check(`input[name=protect][value=${protect}]`);
+    if (protect === 'password') {
+      await page.fill('#pw', PASSWORD);
+      await page.fill('#pw2', PASSWORD);
+    } else if (protect === 'none') await page.check('#p-accept');
+    await submit();
     await page.waitForSelector('#g-key');
     const key = await page.textContent('#g-key');
     await page.check('#g-ok');
-    await page.click('button[type=submit]');
+    await submit();
     await page.waitForSelector('#app:not([hidden])');
     return key;
   };
   const unlock = async (pw = PASSWORD) => {
+    if (await page.waitForSelector('.intro, #gate:not([hidden]) #pw').then((el) => el.evaluate((n) => n.classList.contains('intro')))) await skipIntro(true);
     await page.waitForSelector('#pw');
     await page.fill('#pw', pw);
-    await page.click('button[type=submit]');
+    await submit();
   };
   /** The next open/save dialog answers with these paths. */
   const choose = (...paths) => app.evaluate(({ dialog }, p) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: p });
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: p[0] });
   }, paths);
-  return { app, page, raw, call, idle, create, unlock, choose, errors };
+  return { app, page, raw, call, idle, create, setup, skipIntro, unlock, choose, errors };
 }
 export function finish() {
   console.log(`\n${results.pass} passed, ${results.fail} failed`);

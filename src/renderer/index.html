@@ -5,6 +5,7 @@
 <title>BoniDMS</title>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/intro.css">
 </head>
 <body>
 <div class="gate" id="gate" hidden></div>
@@ -27,15 +28,16 @@
     <div class="nav-group">
       <span class="nav-title">Browse</span>
       <button class="nav-item" data-route="correspondents"><span data-icon="building"></span><span class="grow">Correspondents</span></button>
-      <button class="nav-item" data-route="types"><span data-icon="grid"></span><span class="grow">Types</span></button>
+      <button class="nav-item" data-route="types"><span data-icon="grid"></span><span class="grow">Categories</span></button>
       <button class="nav-item" data-route="tags"><span data-icon="tag"></span><span class="grow">Tags</span></button>
       <button class="nav-item" data-route="reports"><span data-icon="chart"></span><span class="grow">Amounts</span></button>
     </div>
 
     <div class="nav-group nav-folders">
-      <span class="nav-title">Folders</span>
+      <span class="nav-title" id="nav-folders-title">Folders</span>
       <div id="nav-folders"></div>
       <button class="nav-item small accent" id="nav-add-folder"><span data-icon="plus"></span><span>Add folder</span></button>
+      <button class="nav-item small accent" id="nav-add-type" hidden><span data-icon="plus"></span><span>Add category</span></button>
     </div>
 
     <div class="nav-group nav-folders" id="nav-searches-group" hidden>
@@ -49,6 +51,7 @@
         <div class="bar"><div class="bar-fill" id="work-bar"></div></div>
         <span class="muted small" id="work-sub"></span>
       </div>
+      <button class="privacy-badge" data-route="help" title="BoniDMS works without internet and never sends anything."><span data-icon="shield" data-size="14"></span><span>Offline. Nothing leaves this PC.</span></button>
       <button class="nav-item small" data-route="trash"><span data-icon="trash"></span><span class="grow">Trash</span><span class="count" data-count="trash"></span></button>
       <button class="nav-item small" data-route="settings"><span data-icon="settings"></span><span class="grow">Settings</span></button>
       <button class="nav-item small" data-route="help"><span data-icon="info"></span><span class="grow">Help</span></button>
