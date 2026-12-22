@@ -108,9 +108,9 @@ test('import, backup, loss, restore', async (t) => {
 
   fs.mkdirSync(path.join(d, 'bak'));
   const backup = new Backup({ vault, settings, log: () => {} });
-  assert.deepEqual(await backup.run(path.join(d, 'bak')), { files: 2, copied: 2 });
+  assert.deepEqual(await backup.run(path.join(d, 'bak')), { files: 2, copied: 2, missing: 0 });
   await pipeline.importOne('c.txt', Buffer.from('three'), {});
-  assert.deepEqual(await backup.run(path.join(d, 'bak')), { files: 3, copied: 1 });
+  assert.deepEqual(await backup.run(path.join(d, 'bak')), { files: 3, copied: 1, missing: 0 });
   await backup.run(path.join(d, 'bak'));
   const found = findBackups(path.join(d, 'bak'));
   assert.equal(found.length, 2, 'keeps as many as chosen');

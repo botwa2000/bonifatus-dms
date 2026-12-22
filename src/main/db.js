@@ -2,7 +2,9 @@
 // The encrypted index. All values are bound parameters; table and column names never come from input.
 const { hmac } = require('./crypto');
 const { parse } = require('./search');
+const { newCode } = require('./naming');
 const cfg = require('./config');
+const { t } = require('./i18n');
 
 const SCHEMA = [
   `
@@ -55,6 +57,14 @@ const SCHEMA = [
   CREATE TABLE activity (id INTEGER PRIMARY KEY, at TEXT NOT NULL, action TEXT NOT NULL, doc_id INTEGER, detail TEXT NOT NULL DEFAULT '', mac TEXT NOT NULL);
   CREATE INDEX activity_doc ON activity (doc_id);
   CREATE VIRTUAL TABLE fts USING fts5(title, meta, notes, body, tokenize = "unicode61 remove_diacritics 2", prefix = '2 3');
+  `,
+  // 2: categories have a short code; the current file of a document can be a normal file.
+  `
+  ALTER TABLE types ADD COLUMN code TEXT;
+  ALTER TABLE versions ADD COLUMN path TEXT;
+  ALTER TABLE versions ADD COLUMN stamp TEXT;
+  ALTER TABLE versions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX versions_path ON versions (path) WHERE path IS NOT NULL;
   `,
 ];
 
@@ -110,6 +120,19 @@ class Store {
         this.db.pragma(`user_version = ${i + 1}`);
       });
     }
+    this.#codes();
+  }
+  /** Every category has its own code. */
+  #codes() {
+    const all = this.q('SELECT id, name, code FROM types ORDER BY id').all();
+    const taken = new Set(all.map((t) => t.code).filter(Boolean));
+    for (const t of all) {
+      if (t.code) continue;
+      const usual = cfg.defaults.types.find((d) => d.name === t.name)?.code;
+      const code = usual && !taken.has(usual) ? usual : newCode(t.name, taken);
+      taken.add(code);
+      this.q('UPDATE types SET code = ? WHERE id = ?').run(code, t.id);
+    }
   }
   checkpoint() {
     this.db.pragma('wal_checkpoint(TRUNCATE)');
@@ -134,7 +157,7 @@ class Store {
 
   seedDefaults({ types, folders }) {
     this.tx(() => {
-      for (const t of types) this.q('INSERT OR IGNORE INTO types (name, words) VALUES (?, ?)').run(t.name, JSON.stringify(t.words));
+      for (const x of types) this.q('INSERT OR IGNORE INTO types (name, words, code) VALUES (?, ?, ?)').run(x.name, JSON.stringify(x.words), x.code);
       for (const f of folders) this.addFolder(f);
     });
   }
@@ -181,12 +204,16 @@ class Store {
     return this.q(`SELECT id, name FROM ${NAMED[kind]} WHERE name = ?`).get(name) || null;
   }
   nameId(kind, name) {
-    return this.findName(kind, name)?.id ?? Number(this.q(`INSERT INTO ${NAMED[kind]} (name) VALUES (?)`).run(name).lastInsertRowid);
+    const have = this.findName(kind, name);
+    if (have) return have.id;
+    const id = Number(this.q(`INSERT INTO ${NAMED[kind]} (name) VALUES (?)`).run(name).lastInsertRowid);
+    if (kind === 'type') this.#codes();
+    return id;
   }
   names(kind) {
     if (kind === 'tag') return this.q('SELECT g.id, g.name, count(d.id) AS count FROM tags g LEFT JOIN doc_tags x ON x.tag_id = g.id LEFT JOIN docs d ON d.id = x.doc_id AND d.deleted_at IS NULL GROUP BY g.id ORDER BY g.name COLLATE NOCASE').all();
     if (kind === 'field') return this.q('SELECT f.id, f.name, count(x.doc_id) AS count FROM fields f LEFT JOIN doc_fields x ON x.field_id = f.id GROUP BY f.id ORDER BY f.name COLLATE NOCASE').all();
-    const words = kind === 'type' ? ', n.words' : '';
+    const words = kind === 'type' ? ', n.words, n.code' : '';
     return this.q(`SELECT n.id, n.name${words}, count(d.id) AS count, max(d.doc_date) AS last FROM ${NAMED[kind]} n LEFT JOIN docs d ON d.${kind}_id = n.id AND d.deleted_at IS NULL GROUP BY n.id ORDER BY n.name COLLATE NOCASE`).all()
       .map((r) => (r.words === undefined ? r : { ...r, words: JSON.parse(r.words) }));
   }
@@ -219,6 +246,45 @@ class Store {
   }
   setTypeWords(id, words) {
     this.q('UPDATE types SET words = ? WHERE id = ?').run(JSON.stringify(words), id);
+  }
+
+  setTypeCode(id, code) {
+    const other = this.q('SELECT name FROM types WHERE code = ? AND id <> ?').get(code, id);
+    if (other) throw new Error(t('The code {code} already belongs to “{name}”.', { code, name: other.name }));
+    this.q('UPDATE types SET code = ? WHERE id = ?').run(code, id);
+  }
+
+  // ---------- where files are ----------
+  /** Every stored file with what decides its place and name. */
+  placements() {
+    return this.q(`SELECT v.id, v.doc_id AS docId, v.name, v.ext, v.blob, v.size, v.sha256, v.path, v.stamp, v.pinned, v.n = d.version AS current,
+      d.title, d.inbox, d.ref, d.doc_date AS docDate, d.added_at AS addedAt, d.deleted_at IS NOT NULL AS deleted, t.name AS type, t.code, c.name AS correspondent
+      FROM versions v JOIN docs d ON d.id = v.doc_id LEFT JOIN types t ON t.id = d.type_id LEFT JOIN correspondents c ON c.id = d.correspondent_id ORDER BY v.id`).all();
+  }
+  placement(docId) {
+    return this.placements().find((r) => r.docId === docId && r.current) || null;
+  }
+  pathOf(blob) {
+    return this.q('SELECT path FROM versions WHERE blob = ?').get(blob)?.path || null;
+  }
+  setPath(versionId, file, stamp, pinned = false) {
+    this.q('UPDATE versions SET path = ?, stamp = ?, pinned = ? WHERE id = ?').run(file, stamp, pinned ? 1 : 0, versionId);
+  }
+  setSealed(versionId, size, sha256) {
+    this.q('UPDATE versions SET path = NULL, stamp = NULL, pinned = 0, size = ?, sha256 = ? WHERE id = ?').run(size, sha256, versionId);
+  }
+  /** After a restore all files are in the vault again. */
+  forgetPaths() {
+    this.db.prepare('UPDATE versions SET path = NULL, stamp = NULL, pinned = 0').run();
+  }
+  /** The file was edited outside BoniDMS: read it again. A new file id makes the next backup take it. */
+  contentChanged(versionId, blob, size, sha256, stamp) {
+    this.tx(() => {
+      this.q("UPDATE versions SET blob = ?, size = ?, sha256 = ?, stamp = ?, state = 'pending', problem = NULL WHERE id = ?").run(blob, size, sha256, stamp, versionId);
+      const { doc_id: id } = this.q('SELECT doc_id FROM versions WHERE id = ?').get(versionId);
+      this.q('UPDATE docs SET modified_at = ? WHERE id = ?').run(now(), id);
+      this.log('doc.editedOutside', id);
+    });
   }
 
   // ---------- folders ----------
@@ -384,6 +450,8 @@ class Store {
           if (value) this.q('INSERT INTO doc_fields (doc_id, field_id, value) VALUES (?, ?, ?) ON CONFLICT (doc_id, field_id) DO UPDATE SET value = excluded.value').run(id, this.nameId('field', name), value);
           else this.q('DELETE FROM doc_fields WHERE doc_id = ? AND field_id = (SELECT id FROM fields WHERE name = ?)').run(id, name);
         }
+        // A file the person moved by hand stays there until its details change here.
+        if (['title', 'type', 'correspondent', 'docDate', 'ref', 'inbox'].some((k) => k in patch)) this.q('UPDATE versions SET pinned = 0 WHERE doc_id = ? AND pinned = 1').run(id);
         this.reindex(id);
       }
     });
@@ -420,14 +488,14 @@ class Store {
       for (const id of ids) if (this.q('UPDATE docs SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL').run(id).changes) this.log('doc.restored', id, this.title(id));
     });
   }
-  /** Deletes for good and returns the encrypted files to shred. Only documents in the trash. */
+  /** Deletes for good and returns the files to delete: [{ blob, path }]. Only documents in the trash. */
   purge(ids) {
     const blobs = [];
     this.tx(() => {
       for (const id of ids) {
         const d = this.q('SELECT title FROM docs WHERE id = ? AND deleted_at IS NOT NULL').get(id);
         if (!d || this.isProtected(id)) continue;
-        blobs.push(...this.q('SELECT blob FROM versions WHERE doc_id = ?').all(id).map((r) => r.blob));
+        blobs.push(...this.q('SELECT blob, path FROM versions WHERE doc_id = ?').all(id));
         this.q('DELETE FROM fts WHERE rowid = ?').run(id);
         this.q('DELETE FROM docs WHERE id = ?').run(id);
         this.log('doc.purged', id, d.title);
@@ -445,7 +513,7 @@ class Store {
     return !!this.q('SELECT 1 FROM versions WHERE blob = ?').get(blob);
   }
   allVersions() {
-    return this.q('SELECT v.doc_id AS docId, v.n, v.blob, v.sha256, v.name, d.title FROM versions v JOIN docs d ON d.id = v.doc_id').all();
+    return this.q('SELECT v.id, v.doc_id AS docId, v.n, v.blob, v.path, v.sha256, v.name, d.title FROM versions v JOIN docs d ON d.id = v.doc_id').all();
   }
 
   // ---------- search ----------

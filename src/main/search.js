@@ -4,7 +4,7 @@
 //   "exact phrase"        phrase
 //   -word                 without
 //   type: from: tag: folder: ref:  after: before: (YYYY[-MM[-DD]])  amount:>100  is:favorite …
-const KEYS = { type: 'type', from: 'correspondent', correspondent: 'correspondent', tag: 'tag', folder: 'folder', in: 'folder', ref: 'ref', after: 'after', since: 'after', before: 'before', amount: 'amount', is: 'is' };
+const KEYS = { type: 'type', category: 'type', from: 'correspondent', correspondent: 'correspondent', tag: 'tag', folder: 'folder', in: 'folder', ref: 'ref', after: 'after', since: 'after', before: 'before', amount: 'amount', is: 'is' };
 const IS = new Set(['inbox', 'favorite', 'due', 'overdue', 'protected', 'untagged', 'unfiled']);
 
 const expandDate = (s, end) => {

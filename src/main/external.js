@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { shell } = require('electron');
 const cfg = require('./config');
+const { t } = require('./i18n');
 const { safeDocName } = require('./security');
 
 class External extends EventEmitter {
@@ -25,6 +26,14 @@ class External extends EventEmitter {
   async openDoc(docId, n = null) {
     const ver = this.vault.store.version(docId, n);
     if (!ver || !Object.hasOwn(cfg.fileTypes, ver.ext)) throw new Error('no such document');
+    if (ver.path) {
+      // Kept as a normal file: opened where it is. Changes are noticed by the organizer.
+      if (!fs.existsSync(ver.path)) throw new Error('The file is no longer in its folder. It was moved or deleted outside BoniDMS.');
+      this.vault.store.log('doc.opened', docId, 'in another program');
+      const problem = await shell.openPath(ver.path);
+      if (problem) throw new Error(t('Windows could not open this file: {reason}', { reason: problem }));
+      return { copy: false };
+    }
     const token = crypto.randomBytes(8).toString('hex');
     const dir = path.join(this.dir, token);
     await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
@@ -39,7 +48,8 @@ class External extends EventEmitter {
     this.vault.store.log('doc.opened', docId, 'in another program');
     this.timer ||= setInterval(() => this.#poll(), cfg.watch.pollMs);
     const err = await shell.openPath(file);
-    if (err) throw new Error(`Windows could not open this file: ${err}`);
+    if (err) throw new Error(t('Windows could not open this file: {reason}', { reason: err }));
+    return { copy: true };
   }
 
   #stamp(file) {

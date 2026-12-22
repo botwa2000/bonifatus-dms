@@ -2,7 +2,7 @@
 // The vault: a folder with
 //   vault.json   key slots (the master key, wrapped by the password and by the recovery key)
 //   docubot.db   encrypted index: metadata, text, thumbnails, settings, activity log
-//   files/       encrypted documents
+//   files/       encrypted documents (unless they are kept in normal folders, see organizer.js)
 // While locked, no key exists in memory.
 const fs = require('fs');
 const path = require('path');
@@ -12,6 +12,7 @@ const c = require('./crypto');
 const cfg = require('./config');
 const { openEncrypted } = require('./native');
 const { Store } = require('./db');
+const { t } = require('./i18n');
 
 const HEADER_FILE = 'vault.json';
 const DB_FILE = 'docubot.db';
@@ -45,7 +46,7 @@ function readHeader(dir) {
     throw new VaultError(e.code === 'ENOENT' ? 'none' : 'damaged', e.code === 'ENOENT' ? 'There is no vault here.' : 'The vault header is damaged.');
   }
   const b64 = (s) => typeof s === 'string' && /^[A-Za-z0-9+/=]{20,200}$/.test(s);
-  if (h?.format !== FORMAT || !/^[0-9a-f]{32}$/.test(h.id) || !b64(h.password?.salt) || !b64(h.password?.key) || !b64(h.recovery?.key)) {
+  if (h?.format !== FORMAT || !/^[0-9a-f]{32}$/.test(h.id) || !(h.password === null || (b64(h.password?.salt) && b64(h.password?.key))) || !b64(h.recovery?.key)) {
     throw new VaultError('damaged', 'The vault header is damaged or from a newer version.');
   }
   return h;
@@ -80,8 +81,8 @@ async function helloKey(sign, id, challenge) {
 /** Password rules: long, not trivially repetitive, not one of the famous ones. */
 function passwordProblem(pw) {
   const { passwordMinLength: lo, passwordMaxLength: hi } = cfg.crypto;
-  if (typeof pw !== 'string' || pw.length < lo) return `Use at least ${lo} characters.`;
-  if (pw.length > hi) return `Use at most ${hi} characters.`;
+  if (typeof pw !== 'string' || pw.length < lo) return t('Use at least {n} characters.', { n: lo });
+  if (pw.length > hi) return t('Use at most {n} characters.', { n: hi });
   if (new Set(pw.toLowerCase()).size < 6) return 'Use more different characters.';
   if (/^(?:password|passwort|qwert[yz]|123456|docubot|letmein|iloveyou|admin|[\d\W])+$/i.test(pw)) return 'This password is too easy to guess.';
   return null;
@@ -112,21 +113,28 @@ class Vault extends EventEmitter {
     return path.join(this.filesDir, blob.slice(0, 2), `${blob}.dbx`);
   }
 
-  /** Creates a new vault and leaves it unlocked. Returns the recovery key (shown once). */
-  async create(password) {
+  /**
+   * Creates a new vault and leaves it unlocked. Returns the recovery key (shown once).
+   * Without a password, `slots(id, master)` must keep the key some other way: for Windows Hello
+   * or for this Windows account. It runs before anything is written, so it can still be cancelled.
+   */
+  async create(password, { slots = null, defaults = cfg.defaults, settings = null } = {}) {
     if (this.exists()) throw new VaultError('exists', 'There is already a vault here.');
-    const bad = passwordProblem(password);
+    if (password === null && !slots) throw new VaultError('weak', 'Choose how BoniDMS is protected.');
+    const bad = password === null ? null : passwordProblem(password);
     if (bad) throw new VaultError('weak', bad);
     fs.mkdirSync(this.filesDir, { recursive: true, mode: 0o700 });
     if (fs.existsSync(path.join(this.dir, DB_FILE))) throw new VaultError('exists', 'This folder already contains vault data without its header. Restore a backup instead.');
     const id = crypto.randomBytes(16).toString('hex');
     const master = c.randomKey();
     const recoveryKey = c.newRecoveryKey();
-    const header = { format: FORMAT, id, created: new Date().toISOString(), password: await passwordSlot(id, master, password), recovery: recoverySlot(id, master, recoveryKey) };
+    await slots?.(id, master);
+    const header = { format: FORMAT, id, created: new Date().toISOString(), password: password === null ? null : await passwordSlot(id, master, password), recovery: recoverySlot(id, master, recoveryKey) };
     writeAtomic(path.join(this.dir, HEADER_FILE), JSON.stringify(header, null, 1));
     try {
       this.#open(id, master, () => {
-        this.store.seedDefaults(cfg.defaults);
+        this.store.seedDefaults(defaults);
+        if (settings) this.store.setSetting('settings', settings);
         this.store.log('vault.created');
       }, true);
     } catch (e) {
@@ -150,8 +158,8 @@ class Vault extends EventEmitter {
       c.wipe(...Object.values(keys));
       this.store = null;
       if (e.code === 'DRIVER') throw new VaultError('program', e.message);
-      if (!isNew && !fs.existsSync(path.join(this.dir, DB_FILE))) throw new VaultError('damaged', `The index (${DB_FILE}) is missing from ${this.dir}. Your encrypted documents were not touched. Put the file back or restore a backup.`);
-      throw new VaultError('damaged', `The index could not be opened (${e.message}). Restore a backup.`);
+      if (!isNew && !fs.existsSync(path.join(this.dir, DB_FILE))) throw new VaultError('damaged', t('The index ({file}) is missing from {dir}. Your documents were not touched. Put the file back or restore a backup.', { file: DB_FILE, dir: this.dir }));
+      throw new VaultError('damaged', t('The index could not be opened ({reason}). Restore a backup.', { reason: e.message }));
     }
     c.wipe(keys.db);
     this.keys = keys;
@@ -162,7 +170,7 @@ class Vault extends EventEmitter {
 
   async #guard(fn) {
     const wait = this.blockedUntil - Date.now();
-    if (wait > 0) throw new VaultError('wait', `Too many attempts. Try again in ${Math.ceil(wait / 1000)} seconds.`);
+    if (wait > 0) throw new VaultError('wait', t('Too many attempts. Try again in {n} seconds.', { n: Math.ceil(wait / 1000) }));
     if (this.busy) throw new VaultError('wait', 'Still checking the last attempt.');
     this.busy = true;
     try {
@@ -182,6 +190,7 @@ class Vault extends EventEmitter {
 
   async #masterFromPassword(password) {
     const h = readHeader(this.dir);
+    if (!h.password) throw new VaultError('nopassword', 'This vault has no password. Use your recovery key.');
     const kek = await c.passwordKey(password, Buffer.from(h.password.salt, 'base64'), h.password.kdf);
     try {
       return { h, master: c.open(kek, Buffer.from(h.password.key, 'base64'), aad(h.id, 'password', h.password.kdf)) };
@@ -204,6 +213,34 @@ class Vault extends EventEmitter {
     } finally {
       c.wipe(kek);
     }
+  }
+
+  /** The master key from any proof: { password }, { hello: slot, sign }, { account: key } or { recovery }. */
+  async #masterFrom(proof) {
+    if (typeof proof === 'string') return this.#masterFromPassword(proof);
+    if (proof.password !== undefined) return this.#masterFromPassword(proof.password);
+    if (proof.recovery !== undefined) return this.#masterFromRecovery(proof.recovery);
+    const h = readHeader(this.dir);
+    if (proof.account) return { h, master: Buffer.from(proof.account) };
+    return { h, master: await this.#masterFromHello(h, proof.hello, proof.sign) };
+  }
+  async #masterFromHello(h, slot, sign) {
+    if (slot?.id !== h.id) throw new VaultError('hello', 'Windows Hello was set up for another vault. Unlock with your password.');
+    const kek = await helloKey(sign, h.id, Buffer.from(slot.challenge, 'base64'));
+    try {
+      return c.open(kek, Buffer.from(slot.key, 'base64'), aad(h.id, 'hello'));
+    } catch {
+      throw new VaultError('hello', 'Windows Hello no longer opens this vault. Use your password or recovery key and turn Windows Hello on again in Settings.');
+    } finally {
+      c.wipe(kek);
+    }
+  }
+  /** Is this really the key of the open vault? */
+  #isMaster(id, master) {
+    const files = c.subkey(master, Buffer.from(id, 'hex'), 'files');
+    const same = !!this.keys && crypto.timingSafeEqual(files, this.keys.files);
+    c.wipe(files);
+    return same;
   }
 
   #saveHeader(h) {
@@ -234,8 +271,54 @@ class Vault extends EventEmitter {
     });
   }
 
-  checkPassword(password) {
-    return this.#guard(async () => c.wipe((await this.#masterFromPassword(password)).master));
+  /** Confirms the person at the PC: with a password, or whatever protects this vault. */
+  checkPassword(proof) {
+    return this.#guard(async () => {
+      const { h, master } = await this.#masterFrom(proof);
+      const ok = !this.unlocked || this.#isMaster(h.id, master);
+      c.wipe(master);
+      if (!ok) throw new VaultError('wrong', 'This key does not belong to this vault.');
+    });
+  }
+
+  get hasPassword() {
+    try {
+      return !!readHeader(this.dir).password;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * Changes what protects the open vault. `password`: a new password, or null for none; then
+   * `slots(id, master)` must keep the key for Windows Hello or for this Windows account.
+   */
+  async setProtection(proof, password, { slots = null, note = '' } = {}) {
+    if (!this.unlocked) throw new VaultError('locked', 'BoniDMS is locked.');
+    if (password === null && !slots) throw new VaultError('weak', 'Choose how BoniDMS is protected.');
+    const bad = password === null ? null : passwordProblem(password);
+    if (bad) throw new VaultError('weak', bad);
+    await this.#guard(async () => {
+      const { h, master } = await this.#masterFrom(proof);
+      try {
+        if (!this.#isMaster(h.id, master)) throw new VaultError('wrong', 'This key does not belong to this vault.');
+        await slots?.(h.id, master);
+        h.password = password === null ? null : await passwordSlot(h.id, master, password);
+        this.#saveHeader(h);
+      } finally {
+        c.wipe(master);
+      }
+      this.store?.log('vault.protection', null, note);
+    });
+  }
+
+  /** Opens an unprotected vault with the key kept for this Windows account, or any vault with its recovery key. */
+  async unlockWith(proof, detail) {
+    if (this.unlocked) return;
+    await this.#guard(async () => {
+      const { h, master } = await this.#masterFrom(proof);
+      this.#open(h.id, master, () => this.store.log('vault.unlocked', null, detail));
+    });
   }
 
   async changePassword(current, password) {
@@ -251,9 +334,9 @@ class Vault extends EventEmitter {
   }
 
   /** Replaces the recovery key; the old one stops working for this vault. */
-  renewRecoveryKey(current) {
+  renewRecoveryKey(proof) {
     return this.#guard(async () => {
-      const { h, master } = await this.#masterFromPassword(current);
+      const { h, master } = await this.#masterFrom(proof);
       const recoveryKey = c.newRecoveryKey();
       h.recovery = recoverySlot(h.id, master, recoveryKey);
       c.wipe(master);
@@ -280,33 +363,28 @@ class Vault extends EventEmitter {
   async helloSlot(password, sign) {
     const { h, master } = await this.#guard(() => this.#masterFromPassword(password));
     try {
-      const challenge = crypto.randomBytes(32);
-      const kek = await helloKey(sign, h.id, challenge);
-      const key = c.seal(kek, master, aad(h.id, 'hello')).toString('base64');
-      c.wipe(kek);
+      const slot = await Vault.wrapForHello(h.id, master, sign);
       this.store?.log('vault.helloOn');
-      return { id: h.id, challenge: challenge.toString('base64'), key };
+      return slot;
     } finally {
       c.wipe(master);
     }
+  }
+  static async wrapForHello(id, master, sign) {
+    const challenge = crypto.randomBytes(32);
+    const kek = await helloKey(sign, id, challenge);
+    const key = c.seal(kek, master, aad(id, 'hello')).toString('base64');
+    c.wipe(kek);
+    return { id, challenge: challenge.toString('base64'), key };
   }
 
   async unlockWithHello(slot, sign) {
     if (this.unlocked) return;
     const h = readHeader(this.dir);
-    if (slot?.id !== h.id) throw new VaultError('hello', 'Windows Hello was set up for another vault. Unlock with your password.');
     // The prompt can take a while, so the person may type the password meanwhile: the guard comes after it.
-    const kek = await helloKey(sign, h.id, Buffer.from(slot.challenge, 'base64'));
+    const master = await this.#masterFromHello(h, slot, sign);
     await this.#guard(async () => {
-      if (this.unlocked) return;
-      let master;
-      try {
-        master = c.open(kek, Buffer.from(slot.key, 'base64'), aad(h.id, 'hello'));
-      } catch {
-        throw new VaultError('hello', 'Windows Hello no longer opens this vault. Unlock with your password and turn Windows Hello on again in Settings.');
-      } finally {
-        c.wipe(kek);
-      }
+      if (this.unlocked) return void c.wipe(master);
       this.#open(h.id, master, () => this.store.log('vault.unlocked', null, 'Windows Hello'));
     });
   }
@@ -349,17 +427,56 @@ class Vault extends EventEmitter {
       return { blob, size, sha256 };
     });
   }
+  newBlob() {
+    return crypto.randomBytes(16).toString('hex');
+  }
+  /** Runs `plain(path)` for a document kept as a normal file, `sealed()` for an encrypted one. */
+  async #either(blob, plain, sealed) {
+    const file = this.store?.pathOf(blob);
+    if (!file) return sealed();
+    try {
+      return await plain(file);
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+      // Moved a moment ago by BoniDMS itself?
+      const now = this.store?.pathOf(blob);
+      if (!now && this.store) return sealed();
+      if (now && now !== file) return plain(now);
+      throw Object.assign(new VaultError('missing', 'The file is no longer in its folder. It was moved or deleted outside BoniDMS.'), { problem: 'The file is no longer in its folder. It was moved or deleted outside BoniDMS.' });
+    }
+  }
   readFile(blob) {
-    return this.#withKey((key) => c.decryptToBuffer(key, this.filePath(blob)));
+    return this.#either(blob, (f) => fs.promises.readFile(f), () => this.#withKey((key) => c.decryptToBuffer(key, this.filePath(blob))));
   }
   exportFile(blob, dest) {
-    return this.#withKey((key) => c.decryptToFile(key, this.filePath(blob), dest));
+    return this.#either(blob, (f) => fs.promises.copyFile(f, dest, fs.constants.COPYFILE_EXCL), () => this.#withKey((key) => c.decryptToFile(key, this.filePath(blob), dest)));
   }
-  hashFile(blob) {
-    return this.#withKey((key) => c.hashDecrypted(key, this.filePath(blob)));
+  hashFile(blob, { sealed = false } = {}) {
+    const inVault = () => this.#withKey((key) => c.hashDecrypted(key, this.filePath(blob)));
+    return sealed ? inVault() : this.#either(blob, (f) => this.hashPlain(f), inVault);
   }
-  deleteFile(blob) {
+  hashPlain(file) {
+    return new Promise((resolve, reject) => {
+      const h = crypto.createHash('sha256');
+      fs.createReadStream(file).on('error', reject).on('data', (d) => h.update(d)).on('close', () => resolve(h.digest('hex'))); // closed, so the file can be renamed
+    });
+  }
+  /** Encrypts a normal file as `blob`, inside the vault or at `dest` (backup). */
+  sealFile(blob, source, dest = this.filePath(blob)) {
+    return this.#withKey(async (key) => {
+      await fs.promises.mkdir(path.dirname(dest), { recursive: true, mode: 0o700 });
+      await fs.promises.rm(`${dest}.part`, { force: true });
+      return c.encryptTo(key, source, dest);
+    });
+  }
+  deleteBlob(blob) {
     return c.shred(this.filePath(blob));
+  }
+  /** Deletes a stored file for good: a blob id, or { blob, path } as `Store.purge` returns it. */
+  async deleteFile(x) {
+    const { blob, path: file = null } = typeof x === 'string' ? { blob: x } : x;
+    if (file) await fs.promises.rm(file, { force: true });
+    await c.shred(this.filePath(blob));
   }
 
   /** Every encrypted file on disk: [{ blob, file }]. */

@@ -13,7 +13,7 @@ function freeName(dir, base, ext) {
 }
 
 function exportName(doc, pattern) {
-  const values = { date: doc.docDate, year: doc.docDate?.slice(0, 4), title: doc.title, correspondent: doc.correspondent, type: doc.type, folder: doc.folderPath?.at(-1), ref: doc.ref, id: String(doc.id) };
+  const values = { date: doc.docDate, year: doc.docDate?.slice(0, 4), title: doc.title, correspondent: doc.correspondent, type: doc.type, category: doc.type, folder: doc.folderPath?.at(-1), ref: doc.ref, id: String(doc.id) };
   const s = pattern.replace(/\{(\w+)\}/g, (_, k) => values[k] || '');
   return sec.safeFileName(s.replace(/\s+/g, ' ').trim() || doc.title);
 }

@@ -7,16 +7,20 @@ const crypto = require('crypto');
 const { app, BrowserWindow, ipcMain, dialog, shell, clipboard } = require('electron');
 const cfg = require('./config');
 const sec = require('./security');
-const { VaultError, passwordProblem } = require('./vault');
+const { Vault, VaultError, passwordProblem } = require('./vault');
 const { findBackups, restore, verifyVault } = require('./backup');
 const { checkProgramFiles } = require('./installcheck');
 const { ProcessorError } = require('./processor');
 const hello = require('./hello');
+const account = require('./account');
+const i18n = require('./i18n');
+const { targetOf } = require('./naming');
 
 const { v } = sec;
+const { t, tn } = i18n;
 
 function registerIpc(ctx) {
-  const { vault, pipeline, settings, exporter, backup, external, prefs, send, log } = ctx;
+  const { vault, pipeline, settings, exporter, backup, external, organizer, prefs, send, log } = ctx;
 
   const handle = (channel, fn, { open = false } = {}) => {
     ipcMain.handle(channel, async (e, ...args) => {
@@ -26,25 +30,26 @@ function registerIpc(ctx) {
         if (!open && !vault.unlocked) throw new VaultError('locked', 'BoniDMS is locked.');
         return { ok: true, value: await fn(...args) };
       } catch (err) {
-        if (err instanceof VaultError) return { ok: false, code: err.code, message: err.message };
-        if (err instanceof sec.ValidationError) return { ok: false, code: 'invalid', message: `Invalid input: ${err.message}.` };
-        if (err instanceof ProcessorError || err.problem) return { ok: false, code: 'problem', message: err.problem || 'This document could not be shown.' };
+        if (err instanceof VaultError) return { ok: false, code: err.code, message: t(err.message) };
+        if (err instanceof sec.ValidationError) return { ok: false, code: 'invalid', message: t('Invalid input: {reason}.', { reason: t(err.message) }) };
+        if (err instanceof ProcessorError || err.problem) return { ok: false, code: 'problem', message: t(err.problem || 'This document could not be shown.') };
         log(`${channel}: ${err.stack || err}`);
-        return { ok: false, code: 'error', message: err.message };
+        return { ok: false, code: 'error', message: t(err.message) };
       }
     });
   };
   const pickFolder = async (title, buttonLabel) => {
-    const r = await dialog.showOpenDialog(ctx.win, { title, buttonLabel, properties: ['openDirectory', 'createDirectory'] });
+    const r = await dialog.showOpenDialog(ctx.win, { title: t(title), buttonLabel: t(buttonLabel), properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   };
-  const confirm = async (message, detail, button) => (await dialog.showMessageBox(ctx.win, { type: 'warning', buttons: [button, 'Cancel'], defaultId: 1, cancelId: 1, title: 'BoniDMS', message, detail })).response === 0;
+  const confirm = async (message, detail, button) => (await dialog.showMessageBox(ctx.win, { type: 'warning', buttons: [t(button), t('Cancel')], defaultId: 1, cancelId: 1, title: 'BoniDMS', message: t(message), detail: t(detail) })).response === 0;
   const changed = (x) => {
-    send('changed');
+    ctx.changed();
     return x;
   };
   const purge = async (ids) => {
     await backup.running?.catch(() => {});
+    await organizer.running?.catch(() => {});
     const blobs = vault.store.purge(ids);
     for (const b of blobs) await vault.deleteFile(b);
     return changed(ids.length);
@@ -56,7 +61,7 @@ function registerIpc(ctx) {
     const s = prefs.get('hello');
     return s && s.id === vault.headerId() ? s : null;
   };
-  const passwordDue = (s) => Date.now() - s.passwordAt > cfg.hello.passwordEveryDays * 864e5;
+  const passwordDue = (s) => vault.hasPassword && Date.now() - s.passwordAt > cfg.hello.passwordEveryDays * 864e5;
   const passwordUsed = () => {
     const s = prefs.get('hello');
     if (s) prefs.set('hello', { ...s, passwordAt: Date.now() });
@@ -64,7 +69,7 @@ function registerIpc(ctx) {
   const helloState = async () => {
     const s = helloSlot();
     const available = await hello.isAvailable();
-    return { available, on: !!s, passwordDue: !!s && passwordDue(s), everyDays: cfg.hello.passwordEveryDays, offer: available && !s && !prefs.get('helloDeclined') };
+    return { available, on: !!s, passwordDue: !!s && passwordDue(s), everyDays: cfg.hello.passwordEveryDays, offer: available && !s && vault.hasPassword && !prefs.get('helloDeclined') };
   };
   handle('hello:state', helloState, { open: true });
   handle('hello:on', async (pw) => {
@@ -80,6 +85,7 @@ function registerIpc(ctx) {
   // "Not now" after the offer that follows a password unlock: don't ask again (Settings still has the switch).
   handle('hello:decline', () => (prefs.set('helloDeclined', true), helloState()));
   handle('hello:off', async () => {
+    if (!vault.hasPassword) throw new VaultError('hello', 'Windows Hello is the only protection of this vault. Choose another protection first.');
     const s = prefs.get('hello');
     prefs.set('hello', null);
     prefs.set('helloDeclined', true); // turned off on purpose: no offer after the next password unlock
@@ -92,11 +98,143 @@ function registerIpc(ctx) {
   handle('hello:unlock', async () => {
     const s = helloSlot();
     if (!s) throw new VaultError('hello', 'Windows Hello is not turned on for this vault.');
-    if (passwordDue(s)) throw new VaultError('password', `Please enter your master password. BoniDMS asks for it every ${cfg.hello.passwordEveryDays} days, so that you keep it in mind.`);
+    if (passwordDue(s)) throw new VaultError('password', t('Please enter your master password. BoniDMS asks for it every {n} days, so that you keep it in mind.', { n: cfg.hello.passwordEveryDays }));
     await vault.unlockWithHello(s, (challenge) => hello.sign(s.name, challenge));
   }, { open: true });
 
+  // ---------- protection: password, Windows Hello only, or none ----------
+  const accountSlot = () => {
+    const s = prefs.get('account');
+    return s && s.id === vault.headerId() ? s : null;
+  };
+  /** "password", "hello", "none", or "recovery" when only the recovery key can open the vault on this PC. */
+  const protection = () => (vault.hasPassword ? 'password' : accountSlot() ? 'none' : helloSlot() ? 'hello' : 'recovery');
+  /** What proves that the person at the PC may change or export everything. */
+  const proof = (pw) => {
+    if (vault.hasPassword) return { password: v.password(pw) };
+    const a = accountSlot();
+    if (a) return { account: account.open(a, vault.headerId()) };
+    const s = helloSlot();
+    if (!s) throw new VaultError('hello', 'Use your recovery key.');
+    return { hello: s, sign: (challenge) => hello.sign(s.name, challenge) };
+  };
+  /** Prepares a protection. `commit` stores what belongs on this PC once the vault has accepted it. */
+  const protect = (o) => {
+    const mode = v.oneOf(o?.protect, ['password', 'hello', 'none']);
+    let held = null;
+    if (mode === 'password') return { mode, password: v.password(o.password), slots: null, commit: () => prefs.set('account', null) };
+    if (mode === 'none') {
+      if (o.acceptRisk !== true) throw new VaultError('risk', 'Please confirm that you accept the risks.');
+      return {
+        mode, password: null, slots: (id, master) => (held = account.keep(id, master)),
+        commit: async () => {
+          prefs.set('account', held);
+          const s = prefs.get('hello');
+          prefs.set('hello', null);
+          if (s) await hello.remove(s.name).catch(() => {});
+        },
+      };
+    }
+    return {
+      mode, password: null,
+      slots: async (id, master) => {
+        if (!(await hello.isAvailable())) throw new VaultError('hello', 'Windows Hello is not set up on this PC. Set up a fingerprint, face or PIN in Windows Settings → Accounts → Sign-in options.');
+        const name = hello.keyName(id);
+        await hello.create(name);
+        held = { ...(await Vault.wrapForHello(id, master, (challenge) => hello.sign(name, challenge))), name, passwordAt: Date.now() };
+      },
+      commit: () => {
+        prefs.set('hello', held);
+        prefs.set('account', null);
+      },
+    };
+  };
+  handle('protect:set', async (o, current) => {
+    const p = protect(o);
+    await vault.setProtection(proof(current), p.password, { slots: p.slots, note: p.mode });
+    await p.commit();
+    return protection();
+  });
+  handle('vault:autoUnlock', async () => {
+    const a = accountSlot();
+    if (!a) throw new VaultError('account', 'Use your recovery key.');
+    await vault.unlockWith({ account: account.open(a, vault.headerId()) }, 'without protection');
+  }, { open: true });
+
+  // ---------- where documents are kept ----------
+  let picked = null; // chosen in the system dialog; the window never sends a path
+  const defaultRoot = () => (cfg.dataDir ? path.join(cfg.dataDir, 'documents') : app.getPath('documents'));
+  const checkRoot = async (dir) => {
+    if (sec.isUncPath(dir)) throw new VaultError('network', 'Please choose a folder on this PC. Network folders can be used for backups.');
+    const own = [vault.dir, ...(cfg.dataDir ? [] : [ctx.dataDir]), path.dirname(process.execPath)];
+    if (own.some((o) => sec.isInside(dir, o)) || sec.isInside(vault.dir, dir)) throw new VaultError('folder', "This folder contains BoniDMS's own data. Please choose another one.");
+    if (vault.store?.watched().some((w) => sec.isInside(dir, w.path) || sec.isInside(w.path, dir))) throw new VaultError('folder', 'This folder is watched for new documents. Please choose another one or stop watching it.');
+    try {
+      await fs.promises.mkdir(dir, { recursive: true });
+      const probe = path.join(dir, `.bonidms-${crypto.randomBytes(4).toString('hex')}`);
+      await fs.promises.writeFile(probe, '');
+      await fs.promises.rm(probe);
+    } catch {
+      throw new VaultError('folder', 'BoniDMS cannot write to this folder. Please choose another one.');
+    }
+    return dir;
+  };
+  const filing = (o) => v.settingsPatch(Object.fromEntries(['importMode', 'naming', 'namePattern'].filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]])));
+  const storagePatch = async (o) => {
+    const storage = v.oneOf(o?.storage, ['vault', 'folder']);
+    const out = { storage, ...filing(o) };
+    if (storage === 'folder') out.folderRoot = await checkRoot(picked || (vault.unlocked && settings().folderRoot) || defaultRoot());
+    return out;
+  };
+  handle('storage:pickRoot', async () => {
+    const dir = await pickFolder('In which folder should BoniDMS keep your documents?', 'Use this folder');
+    if (dir) picked = await checkRoot(dir);
+    return dir;
+  }, { open: true });
+  handle('storage:get', () => {
+    const { storage, folderRoot, importMode, naming, namePattern } = settings();
+    return { storage, folderRoot: picked || folderRoot || defaultRoot(), importMode, naming, namePattern, offline: organizer.offline, missing: organizer.missing.size, stuck: organizer.stuck };
+  });
+  handle('storage:set', async (o) => {
+    const patch = await storagePatch(o);
+    if (patch.storage === 'folder' && settings().storage !== 'folder' && o.acceptRisk !== true) throw new VaultError('risk', 'Please confirm that you accept the risks.');
+    const before = settings();
+    if (before.storage !== patch.storage || before.folderRoot !== patch.folderRoot) vault.store.log('settings.storage', null, patch.storage === 'folder' ? patch.folderRoot : 'vault');
+    saveSettings(patch);
+    picked = null;
+    await organizer.running?.catch(() => {});
+    const moved = await organizer.sync({ progress: true });
+    send('changed');
+    return { moved, stuck: organizer.stuck, offline: organizer.offline };
+  });
+  handle('storage:example', (o) => {
+    const s = { ...settings(), ...filing(o) };
+    const sample = { name: 'scan_0042.pdf', ext: 'pdf', title: t('Electricity bill'), type: t('Invoice'), code: 'INV', docDate: '2026-03-14', addedAt: '2026-03-20', correspondent: 'Stadtwerke', ref: '4711' };
+    const x = targetOf(sample, s);
+    return `${x.dir}\\${x.base}.${x.ext}`;
+  }, { open: true });
+  handle('docs:showInFolder', (id) => {
+    const file = vault.store.version(v.id(id))?.path;
+    if (!file || !fs.existsSync(file)) throw new VaultError('missing', 'The file is no longer in its folder. It was moved or deleted outside BoniDMS.');
+    shell.showItemInFolder(file);
+  });
+
+  // ---------- language and introduction ----------
+  handle('i18n:get', () => i18n.current(), { open: true });
+  handle('i18n:set', (id) => {
+    prefs.set('language', i18n.setLanguage(v.oneOf(id, cfg.languages.map((l) => l.id))));
+    ctx.reload();
+  }, { open: true });
+  // Shown at every start of BoniDMS until the person ticks "don't show again".
+  handle('intro:get', () => {
+    const show = !prefs.get('introHidden') && !ctx.introShown;
+    ctx.introShown = true;
+    return { show, hidden: !!prefs.get('introHidden') };
+  }, { open: true });
+  handle('intro:hide', (hidden) => prefs.set('introHidden', v.bool(hidden)), { open: true });
+
   handle('vault:state', () => ({
+    protection: vault.exists() ? protection() : null, defaultRoot: picked || defaultRoot(), codeLength: cfg.folder.codeLength, defaults: { importMode: cfg.settings.importMode, naming: cfg.settings.naming, namePattern: cfg.settings.namePattern },
     exists: vault.exists(), unlocked: vault.unlocked, dir: vault.dir, version: app.getVersion(), programOk: prefs.get('programCheck')?.status !== 'problems',
     minPassword: cfg.crypto.passwordMinLength, choices: cfg.choices, extensions: Object.keys(cfg.fileTypes), soonDays: cfg.reminders.soonDays, trashDays: cfg.trash.days, supportUrl: cfg.supportUrl,
   }), { open: true });
@@ -113,7 +251,7 @@ function registerIpc(ctx) {
   }, { open: true });
   // Right-click menu in text fields: Chromium does the work, so passwords can be pasted but never copied out.
   handle('edit:run', (action) => ctx.win.webContents[v.oneOf(action, ['cut', 'copy', 'paste', 'selectAll'])](), { open: true });
-  handle('vault:checkPassword', (pw) => passwordProblem(typeof pw === 'string' ? pw.slice(0, 1000) : ''), { open: true });
+  handle('vault:checkPassword', (pw) => t(passwordProblem(typeof pw === 'string' ? pw.slice(0, 1000) : '') || ''), { open: true });
   handle('vault:chooseDir', async () => {
     if (vault.exists()) throw new VaultError('exists', 'There is already a vault.');
     const dir = await pickFolder('Where should BoniDMS keep your documents?', 'Use this folder');
@@ -124,23 +262,34 @@ function registerIpc(ctx) {
     prefs.set('vaultDir', own);
     return { dir: own, exists: vault.exists() };
   }, { open: true });
-  handle('vault:create', (pw) => vault.create(v.password(pw)), { open: true });
+  handle('vault:create', async (o) => {
+    const p = protect(o);
+    const storage = await storagePatch(o);
+    if (storage.storage === 'folder' && o.acceptRisk !== true) throw new VaultError('risk', 'Please confirm that you accept the risks.');
+    // Categories and folders start in the person's language; afterwards they are ordinary, editable names.
+    const defaults = { types: cfg.defaults.types.map((x) => ({ ...x, name: t(x.name) })), folders: cfg.defaults.folders.map((x) => t(x)) };
+    const key = await vault.create(p.password, { slots: p.slots, defaults, settings: { ...storage, otherName: t(cfg.settings.otherName) } });
+    picked = null;
+    await p.commit();
+    return key;
+  }, { open: true });
   handle('vault:unlock', async (pw) => {
     await vault.unlock(v.password(pw));
     passwordUsed();
   }, { open: true });
   handle('vault:reset', async (key, pw) => {
     await vault.resetPassword(v.str(key, 100), v.password(pw));
+    prefs.set('account', null);
     passwordUsed();
   }, { open: true });
-  handle('vault:lock', () => vault.lock('manual'));
+  handle('vault:lock', () => protection() !== 'none' && vault.lock('manual'));
   handle('vault:changePassword', (a, b) => vault.changePassword(v.password(a), v.password(b)));
-  handle('vault:renewRecovery', (pw) => vault.renewRecoveryKey(v.password(pw)));
+  handle('vault:renewRecovery', (pw) => vault.renewRecoveryKey(proof(pw)));
   handle('vault:saveRecovery', async (key) => {
     const k = v.str(key, 40);
-    const r = await dialog.showSaveDialog(ctx.win, { title: 'Save the recovery key', defaultPath: 'BoniDMS recovery key.txt', filters: [{ name: 'Text', extensions: ['txt'] }] });
+    const r = await dialog.showSaveDialog(ctx.win, { title: t('Save the recovery key'), defaultPath: `BoniDMS ${t('recovery key')}.txt`, filters: [{ name: t('Text'), extensions: ['txt'] }] });
     if (r.canceled) return false;
-    await fs.promises.writeFile(r.filePath, `BoniDMS recovery key\r\n\r\n${k}\r\n\r\nWith this key anyone who has your vault or a backup can open it.\r\nKeep it away from this PC: print it, or store it in a password manager.\r\n`);
+    await fs.promises.writeFile(r.filePath, `BoniDMS ${t('recovery key')}\r\n\r\n${k}\r\n\r\n${t('With this key anyone who has your vault or a backup can open it.')}\r\n${t('Keep it away from this PC: print it, or store it in a password manager.')}\r\n`);
     return true;
   }, { open: true });
 
@@ -162,7 +311,15 @@ function registerIpc(ctx) {
   // ---------- documents ----------
   handle('docs:list', (filter) => vault.store.list(v.filter(filter)));
   handle('docs:snippets', (text, ids) => vault.store.snippets(v.str(text, 500), v.ids(ids, 200)));
-  handle('docs:get', (id) => vault.store.doc(v.id(id)));
+  handle('docs:get', (id) => {
+    const doc = vault.store.doc(v.id(id));
+    if (!doc || !organizer.inFolder || doc.deletedAt) return doc;
+    // Where the file is, and where it goes once the document is filed.
+    const p = vault.store.placement(id);
+    const s = settings();
+    const x = targetOf({ ...p, inbox: 0 }, s);
+    return { ...doc, place: { file: p.path && path.relative(s.folderRoot, p.path), target: `${x.dir}\\${x.base}.${x.ext}` } };
+  });
   handle('docs:text', (id) => vault.store.text(v.id(id)));
   handle('docs:similar', (id) => vault.store.similar(v.id(id)));
   handle('docs:activity', (id) => vault.store.activity({ docId: v.id(id), limit: 50 }));
@@ -173,12 +330,12 @@ function registerIpc(ctx) {
   handle('docs:restore', (ids) => changed(vault.store.restore(v.ids(ids))));
   handle('docs:purge', async (ids) => {
     const list = v.ids(ids);
-    if (!(await confirm(list.length === 1 ? 'Delete this document for good?' : `Delete ${list.length} documents for good?`, 'This cannot be undone. Copies in your backups stay until those backups are replaced.', 'Delete for good'))) return 0;
+    if (!(await confirm(list.length === 1 ? 'Delete this document for good?' : t('Delete {n} for good?', { n: tn(list.length, 'document') }), 'This cannot be undone. Copies in your backups stay until those backups are replaced.', 'Delete for good'))) return 0;
     return purge(list);
   });
   handle('docs:emptyTrash', async () => {
     const list = vault.store.trashIds();
-    if (!list.length || !(await confirm(`Delete ${list.length} ${list.length === 1 ? 'document' : 'documents'} for good?`, 'This cannot be undone. Copies in your backups stay until those backups are replaced.', 'Empty trash'))) return 0;
+    if (!list.length || !(await confirm(t('Delete {n} for good?', { n: tn(list.length, 'document') }), 'This cannot be undone. Copies in your backups stay until those backups are replaced.', 'Empty trash'))) return 0;
     return purge(list);
   });
   handle('docs:reread', (ids) => {
@@ -225,23 +382,23 @@ function registerIpc(ctx) {
   handle('import:pick', async (what, opts) => {
     const folder = v.oneOf(what, ['files', 'folder']) === 'folder';
     const r = await dialog.showOpenDialog(ctx.win, {
-      title: folder ? 'Import a folder' : 'Import documents', buttonLabel: 'Import',
+      title: t(folder ? 'Import a folder' : 'Import documents'), buttonLabel: t('Import'),
       properties: folder ? ['openDirectory'] : ['openFile', 'multiSelections'],
-      filters: folder ? undefined : [{ name: 'Documents', extensions: Object.keys(cfg.fileTypes) }],
+      filters: folder ? undefined : [{ name: t('Documents'), extensions: Object.keys(cfg.fileTypes) }],
     });
     return r.canceled ? null : pipeline.importPaths(r.filePaths, importOpts(opts));
   });
   handle('import:paths', (paths, opts) => pipeline.importPaths(v.paths(paths), importOpts(opts)));
   handle('import:clipboard', async () => {
     const img = clipboard.readImage();
-    if (!img.isEmpty()) return pipeline.importBytes(`Picture ${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.png`, img.toPNG(), { source: 'clipboard' });
+    if (!img.isEmpty()) return pipeline.importBytes(`${t('Picture')} ${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.png`, img.toPNG(), { source: 'clipboard' });
     const text = clipboard.readText().slice(0, cfg.limits.textChars);
     if (!text.trim()) return null;
     return pipeline.importBytes(`${sec.safeFileName(text.trim().split('\n')[0], 60)}.txt`, Buffer.from(text), { source: 'clipboard' });
   });
   handle('docs:newVersion', async (id) => {
     const doc = v.id(id);
-    const r = await dialog.showOpenDialog(ctx.win, { title: 'Choose the new version', buttonLabel: 'Use as new version', properties: ['openFile'], filters: [{ name: 'Documents', extensions: Object.keys(cfg.fileTypes) }] });
+    const r = await dialog.showOpenDialog(ctx.win, { title: t('Choose the new version'), buttonLabel: t('Use as new version'), properties: ['openFile'], filters: [{ name: t('Documents'), extensions: Object.keys(cfg.fileTypes) }] });
     return r.canceled ? null : pipeline.addVersion(doc, path.basename(r.filePaths[0]), r.filePaths[0]);
   });
   handle('docs:useVersion', (id, n) => {
@@ -256,7 +413,7 @@ function registerIpc(ctx) {
     for (const id of v.ids(ids, 200)) {
       const ver = vault.store.version(id);
       const type = cfg.fileTypes[ver?.ext];
-      if (!ver || type.kind === 'file') throw new Error(`“${ver?.title}” cannot be turned into a PDF.`);
+      if (!ver || type.kind === 'file') throw new Error(t('“{name}” cannot be turned into a PDF.', { name: ver?.title }));
       size += ver.size;
       if (size > cfg.limits.previewBytes) throw new Error('These documents are too large to be combined.');
       files.push({ bytes: await vault.readFile(ver.blob), kind: type.kind, ext: ver.ext, mime: type.mime, title: ver.title });
@@ -272,6 +429,7 @@ function registerIpc(ctx) {
   handle('names:rename', (kind, id, name) => changed(vault.store.rename(v.kind(kind), v.id(id), v.str(name, 120))));
   handle('names:remove', (kind, id) => changed(vault.store.removeName(v.kind(kind), v.id(id))));
   handle('types:words', (id, words) => vault.store.setTypeWords(v.id(id), v.list(words, (w) => v.str(w, 80), 100)));
+  handle('types:code', (id, code) => changed(vault.store.setTypeCode(v.id(id), v.code(code))));
   handle('folders:list', () => vault.store.folders());
   handle('folders:add', (name, parent) => changed(vault.store.addFolder(v.str(name, 80), v.optId(parent))));
   handle('folders:rename', (id, name) => changed(vault.store.renameFolder(v.id(id), v.str(name, 80))));
@@ -291,7 +449,7 @@ function registerIpc(ctx) {
   handle('watch:add', async () => {
     const dir = await pickFolder('Watch a folder for new documents', 'Watch this folder');
     if (!dir) return null;
-    if (sec.isInside(ctx.dataDir, dir) || sec.isInside(vault.dir, dir) || sec.isInside(dir, vault.dir)) throw new Error("This folder contains BoniDMS's own data. Please choose another one.");
+    if (sec.isInside(ctx.dataDir, dir) || sec.isInside(vault.dir, dir) || sec.isInside(dir, vault.dir) || (organizer.inFolder && (sec.isInside(dir, settings().folderRoot) || sec.isInside(settings().folderRoot, dir)))) throw new Error("This folder contains BoniDMS's own data. Please choose another one.");
     vault.store.addWatched(dir, 'keep');
     vault.store.log('watch.added', null, dir);
     return true;
@@ -305,7 +463,7 @@ function registerIpc(ctx) {
   // ---------- export and backup ----------
   handle('export:docs', async (ids) => {
     const list = v.ids(ids);
-    const dir = await pickFolder(`Export ${list.length} ${list.length === 1 ? 'document' : 'documents'} (readable, not encrypted)`, 'Export here');
+    const dir = await pickFolder(t('Export {n} (readable, not encrypted)', { n: tn(list.length, 'document') }), 'Export here');
     if (!dir) return null;
     const n = await exporter.files(list, dir);
     shell.openPath(dir);
@@ -313,14 +471,14 @@ function registerIpc(ctx) {
   });
   handle('export:csv', async (filter) => {
     const f = v.filter(filter);
-    const r = await dialog.showSaveDialog(ctx.win, { title: 'Save list', defaultPath: 'BoniDMS list.csv', filters: [{ name: 'CSV', extensions: ['csv'] }] });
+    const r = await dialog.showSaveDialog(ctx.win, { title: t('Save list'), defaultPath: 'BoniDMS.csv', filters: [{ name: 'CSV', extensions: ['csv'] }] });
     if (r.canceled) return false;
     await fs.promises.writeFile(r.filePath, exporter.list(f));
     vault.store.log('list.exported');
     return true;
   });
   handle('export:all', async (pw) => {
-    await vault.checkPassword(v.password(pw)); // asked again before everything leaves the vault in readable form
+    await vault.checkPassword(proof(pw)); // asked again before everything leaves the vault in readable form
     const dir = await pickFolder('Export everything (readable, not encrypted)', 'Export here');
     if (!dir) return null;
     const r = await exporter.everything(dir, (p) => send('backup', p)).finally(() => send('backup', null));
@@ -352,7 +510,9 @@ function registerIpc(ctx) {
     const before = settings();
     const weaker = ['autoLockMinutes', 'lockOnScreenLock', 'hideFromCapture'].filter((k) => k in p && p[k] !== before[k]);
     for (const k of weaker) vault.store.log('settings.security', null, `${k}: ${before[k]} → ${p[k]}`);
-    return saveSettings(p);
+    const now = saveSettings(p);
+    if (['naming', 'namePattern'].some((k) => k in p)) organizer.request();
+    return now;
   });
   handle('activity:list', (before) => vault.store.activity({ before: v.optId(before) }));
   handle('activity:verify', () => vault.store.verifyActivity());
@@ -368,7 +528,7 @@ function registerIpc(ctx) {
     const name = v.oneOf(which, ['PRIVACY.txt', 'THIRD-PARTY-NOTICES.txt']);
     const file = app.isPackaged ? path.join(process.resourcesPath, name) : path.join(__dirname, '..', '..', name.replace('PRIVACY.txt', 'PRIVACY.md'));
     const err = await shell.openPath(file);
-    if (err) throw new Error(`Windows could not open ${name}: ${err}`);
+    if (err) throw new Error(t('Windows could not open this file: {reason}', { reason: err }));
   });
   // After an installation or update, and as long as there are problems: check by itself.
   const last = prefs.get('programCheck');

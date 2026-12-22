@@ -1,7 +1,7 @@
 'use strict';
 const path = require('path');
 const fs = require('fs');
-const { app, BrowserWindow, dialog, protocol, nativeTheme, Menu, session, powerMonitor, Notification } = require('electron');
+const { app, BrowserWindow, dialog, shell, protocol, nativeTheme, Menu, session, powerMonitor, Notification } = require('electron');
 const cfg = require('./config');
 const sec = require('./security');
 const { Vault } = require('./vault');
@@ -11,6 +11,8 @@ const { Watcher } = require('./watcher');
 const { External } = require('./external');
 const { Exporter } = require('./exporter');
 const { Backup } = require('./backup');
+const { Organizer } = require('./organizer');
+const i18n = require('./i18n');
 const { Prefs } = require('./prefs');
 const { registerIpc } = require('./ipc');
 
@@ -71,6 +73,7 @@ function start() {
   sec.hardenSession(proc, ['app:', 'blob:', 'data:']);
 
   const prefs = new Prefs(path.join(dataDir, 'prefs.json'));
+  i18n.setLanguage(prefs.get('language'), ...app.getPreferredSystemLanguages());
   // The vault lives outside AppData: the Microsoft Store version's AppData is private to the
   // package and Windows deletes it on uninstall, which must never take the documents with it.
   // A data folder set for tests or a second profile keeps everything together.
@@ -81,20 +84,35 @@ function start() {
   const { log } = ctx;
   const worker = new Processor({ name: 'reader', session: proc, log });
   const viewer = new Processor({ name: 'viewer', session: proc, log });
-  const pipeline = new Pipeline({ vault, processor: worker, settings, log });
+  const pipeline = new Pipeline({ vault, processor: worker, settings, log, discard: (file) => shell.trashItem(file) });
+  const organizer = new Organizer({ vault, settings, log });
   const external = new External({ dirOf: () => path.join(vault.dir, cfg.externalTools.openDirName), vault, pipeline, log });
   const watcher = new Watcher({ vault, pipeline, log });
   const exporter = new Exporter({ vault, settings });
   const send = (channel, payload) => {
     if (ctx.win && !ctx.win.isDestroyed()) ctx.win.webContents.send(channel, payload);
   };
-  const backup = new Backup({ vault, settings, log, onProgress: (p) => send('backup', p) });
-  Object.assign(ctx, { dataDir, prefs, vault, settings, worker, viewer, pipeline, external, watcher, exporter, backup, send, ui, applySettings });
+  const backup = new Backup({ vault, settings, log, organizer, onProgress: (p) => send('backup', p) });
+  Object.assign(ctx, { dataDir, prefs, vault, settings, worker, viewer, pipeline, external, watcher, exporter, backup, organizer, send, ui, applySettings });
+  organizer.busy = () => !!backup.running;
+  /** Announces a change: the window reloads its lists, and files move to where they now belong. */
+  ctx.changed = () => {
+    send('changed');
+    organizer.request();
+  };
+  // Without protection BoniDMS opens by itself, so locking would only close the vault for a moment.
+  const lock = (reason) => prefs.get('account')?.id !== vault.headerId() && vault.lock(reason);
   external.clean(); // readable copies left behind by a crash
 
   pipeline.on('progress', (p) => send('progress', p));
   pipeline.on('import', (p) => send('import', p));
-  pipeline.on('changed', debounce(() => send('changed'), 150));
+  pipeline.on('changed', debounce(() => ctx.changed(), 150));
+  organizer.on('progress', (p) => send('backup', p));
+  organizer.on('moved', () => send('changed'));
+  organizer.on('refreshed', () => {
+    pipeline.pump();
+    ctx.changed();
+  });
   external.on('changed', (p) => send('external', p));
 
   vault.on('unlocked', () => {
@@ -102,9 +120,11 @@ function start() {
     pipeline.failures.clear();
     pipeline.pump();
     watcher.start();
+    organizer.refresh().then(() => organizer.request()).catch((e) => log(`organizer: ${e.message}`));
     setTimeout(housekeeping, 3000);
   });
   vault.on('locking', () => {
+    organizer.stop();
     watcher.stop();
     worker.stop('locked');
     viewer.stop('locked');
@@ -122,12 +142,13 @@ function start() {
 
   setInterval(() => {
     const idle = settings().autoLockMinutes * 60;
-    if (vault.unlocked && !backup.running && powerMonitor.getSystemIdleTime() >= idle) vault.lock('no activity');
+    if (vault.unlocked && !backup.running && powerMonitor.getSystemIdleTime() >= idle) lock('no activity');
   }, 5000);
-  powerMonitor.on('lock-screen', () => settings().lockOnScreenLock && vault.lock('Windows was locked'));
-  powerMonitor.on('suspend', () => vault.lock('sleep'));
+  powerMonitor.on('lock-screen', () => settings().lockOnScreenLock && lock('Windows was locked'));
+  powerMonitor.on('suspend', () => lock('sleep'));
   powerMonitor.on('shutdown', () => vault.lock('shutdown'));
   setInterval(() => backup.auto().catch((e) => log(`automatic backup: ${e.message}`)), cfg.backup.checkEveryMs);
+  setInterval(() => organizer.refresh().catch((e) => log(`organizer: ${e.message}`)), cfg.folder.refreshMs);
 }
 
 /** Once after unlocking: empty old trash, remind, remove leftovers, back up. */
@@ -142,7 +163,7 @@ async function housekeeping() {
     if (!vault.unlocked) return;
     const { due } = vault.store.stats();
     // Only a number: notifications are visible to others and kept by Windows.
-    if (due && Notification.isSupported() && !ctx.win?.isFocused()) new Notification({ title: 'BoniDMS', body: `${due} ${due === 1 ? 'document is' : 'documents are'} due soon.` }).show();
+    if (due && Notification.isSupported() && !ctx.win?.isFocused()) new Notification({ title: 'BoniDMS', body: i18n.t('Due soon: {n}', { n: i18n.tn(due, 'document') }) }).show();
     await backup.auto();
   } catch (e) {
     log(`housekeeping: ${e.message}`);
@@ -190,9 +211,11 @@ function createWindow() {
   win.on('move', save);
   win.on('close', (e) => {
     if (!ctx.backup.running) return;
-    const choice = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Keep running', 'Quit anyway'], defaultId: 0, cancelId: 0, message: 'A backup is running.', detail: 'If you quit now, this backup will not be usable. Earlier ones are not affected.' });
+    const choice = dialog.showMessageBoxSync(win, { type: 'question', buttons: [i18n.t('Keep running'), i18n.t('Quit anyway')], defaultId: 0, cancelId: 0, message: i18n.t('A backup is running.'), detail: i18n.t('If you quit now, this backup will not be usable. Earlier ones are not affected.') });
     if (choice === 0) e.preventDefault();
   });
+  // Back from another program: a file may have been edited there.
+  win.on('focus', debounce(() => ctx.organizer.refresh().catch(() => {}), 500));
   win.on('closed', () => {
     ctx.win = null;
     ctx.reload = null;

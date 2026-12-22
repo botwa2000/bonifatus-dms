@@ -3,6 +3,7 @@
 // Same design as Photobot and pdfBot: everything is refused unless it is listed here.
 const path = require('path');
 const cfg = require('./config');
+const { patternProblem } = require('./naming');
 const { SORTS, NAMED } = require('./db');
 
 const APP_ORIGIN = 'app://docubot';
@@ -147,6 +148,12 @@ const v = {
       return path.resolve(p);
     });
   },
+  namePattern(x) {
+    const s = v.str(x, 120);
+    const problem = patternProblem(s);
+    return problem ? fail(problem.replace(/\.$/, '')) : s;
+  },
+  code: (x) => (typeof x === 'string' && new RegExp(`^[A-Z0-9]{${cfg.folder.codeLength}}$`).test(x.trim().toUpperCase()) ? x.trim().toUpperCase() : fail('a code has exactly 3 letters or digits')),
   settingsPatch(p) {
     if (!isObj(p)) fail('bad settings');
     const { choices } = cfg;
@@ -162,6 +169,9 @@ const v = {
       backupEveryDays: (x) => v.oneOf(x, choices.backupEveryDays),
       backupKeep: (x) => v.oneOf(x, choices.backupKeep),
       exportPattern: (x) => v.str(x, 120),
+      importMode: (x) => v.oneOf(x, ['copy', 'move']),
+      naming: (x) => v.oneOf(x, ['original', 'pattern']),
+      namePattern: v.namePattern,
       layout: (x) => v.oneOf(x, ['list', 'small', 'medium']),
       sort: (x) => v.oneOf(x, SORTS),
     };

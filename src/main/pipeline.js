@@ -43,9 +43,10 @@ function vote(docs, pick) {
 }
 
 class Pipeline extends EventEmitter {
-  constructor({ vault, processor, settings, log }) {
+  /** @param discard moves a file to the Recycle Bin (used when documents are moved instead of copied) */
+  constructor({ vault, processor, settings, log, discard = null }) {
     super();
-    Object.assign(this, { vault, processor, settings, log });
+    Object.assign(this, { vault, processor, settings, log, discard });
     this.running = false;
     this.failures = new Map();
     this.progress = null;
@@ -86,7 +87,9 @@ class Pipeline extends EventEmitter {
       let target = folderId;
       if (keepFolders) for (const name of rel) target = this.vault.store.addFolder(sec.safeFileName(name, 80), target);
       try {
-        this.#note(res, await this.importOne(path.basename(file), file, { folderId: target, source }));
+        const one = await this.importOne(path.basename(file), file, { folderId: target, source });
+        this.#note(res, one);
+        if (one.id && source === 'import' && this.settings().importMode === 'move') await this.#discard(one.id, file);
       } catch (e) {
         if (!this.vault.unlocked) throw e;
         res.skipped.push({ name: path.basename(file), reason: e.code === 'EBUSY' || e.code === 'EPERM' ? 'in use or not readable' : e.message.slice(0, 200) });
@@ -96,6 +99,17 @@ class Pipeline extends EventEmitter {
     this.emit('changed');
     this.pump();
     return res;
+  }
+
+  /** "Move": the original goes to the Recycle Bin once the stored copy was read back and is identical. */
+  async #discard(id, file) {
+    try {
+      const ver = this.vault.store.version(id, 1);
+      if ((await this.vault.hashFile(ver.blob)) !== ver.sha256) throw new Error('the stored copy differs');
+      await this.discard?.(file);
+    } catch (e) {
+      this.log(`an original was kept: ${e.message}`);
+    }
   }
 
   #note(res, one) {
