@@ -23,3 +23,8 @@
 .intro-nav { flex: 1 1 200px; display: flex; justify-content: flex-end; gap: 8px; }
 @media (max-width: 720px) { .intro-slide { grid-template-columns: 1fr; padding: 8px 20px; } .intro-art svg { max-height: 180px; } }
 @media (prefers-reduced-motion: reduce) { .intro-track, .intro-slide[aria-hidden="true"], .intro-dots button::before { transition: none; } }
+/* The same look in every app, whatever its own style sheet says. */
+.intro .link-btn { padding: 4px; border: 0; background: transparent; color: var(--accent-text); font-size: 13px; font-weight: 600; cursor: pointer; }
+.intro .check { display: flex; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--text); cursor: pointer; }
+.intro .check input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: var(--accent); }
+.intro footer .btn-primary, .intro footer .btn-outline { justify-content: center; }
