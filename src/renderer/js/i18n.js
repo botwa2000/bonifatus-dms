@@ -14,7 +14,7 @@ const rules = new Intl.PluralRules(lang);
 const fmt = new Intl.NumberFormat(locale);
 export function tn(n, noun) {
   const forms = dict[`#${noun}`];
-  return `${fmt.format(n || 0)} ${forms ? forms[rules.select(n)] || forms.other : n === 1 ? noun : `${noun}s`}`;
+  return `${fmt.format(n || 0)} ${forms ? forms[rules.select(n)] || forms.other : n === 1 ? noun : `${noun}s`.replace(/([^aeiou])ys$/, '$1ies')}`;
 }
 
 const VALUE = /\uE000(\d+)\uE001/g;

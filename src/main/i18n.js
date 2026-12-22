@@ -33,7 +33,7 @@ function say(s) {
 /** Number + noun, for example tn(3, 'document'). Forms are in the dictionary under "#document". */
 function tn(n, noun) {
   const forms = dict[`#${noun}`];
-  const word = forms ? forms[new Intl.PluralRules(lang).select(n)] || forms.other : n === 1 ? noun : `${noun}s`;
+  const word = forms ? forms[new Intl.PluralRules(lang).select(n)] || forms.other : n === 1 ? noun : `${noun}s`.replace(/([^aeiou])ys$/, '$1ies');
   return `${new Intl.NumberFormat(lang).format(n)} ${word}`;
 }
 

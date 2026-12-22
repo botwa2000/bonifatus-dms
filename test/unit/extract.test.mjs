@@ -80,3 +80,17 @@ test('zip bombs and broken containers are refused', async () => {
   await assert.rejects(unzip(zip, all, { maxEntries: 0, maxBytes: 1e6 }), /too many/);
   await assert.rejects(unzip(new Uint8Array(100), all, { maxEntries: 10, maxBytes: 1e6 }), /not a valid/);
 });
+
+const LANGUAGES = {
+  fr: ['Énergie Lumière SARL\nFacture n° FA-2031\nDate de facturation : 3 février 2026\nSous-total 100,00 €\nTotal TTC : 1 120,50 €\nDate d’échéance : 1er mars 2026', 'Énergie Lumière SARL', '2026-02-03', '2026-03-01', 112050, 'EUR', 'FA-2031'],
+  it: ['Luce Chiara S.r.l.\nFattura n. 2031/26\nData fattura: 3 febbraio 2026\nImponibile 100,00 €\nTotale da pagare: € 1.120,50\nScadenza: 1 marzo 2026', 'Luce Chiara S.r.l.', '2026-02-03', '2026-03-01', 112050, 'EUR', '2031/26'],
+  es: ['Luz Clara S.L.\nFactura nº F-2031\nFecha de factura: 3 de febrero de 2026\nBase imponible 100,00 €\nTotal a pagar: 1.120,50 €\nVencimiento: 1 de marzo de 2026', 'Luz Clara S.L.', '2026-02-03', '2026-03-01', 112050, 'EUR', 'F-2031'],
+  ru: ['ООО «Ясный свет»\nСчёт на оплату № 2031 от 3 февраля 2026 г.\nПодытог 100,00 руб.\nИтого к оплате: 1 120,50 руб.\nОплатить до 1 марта 2026 г.', 'ООО «Ясный свет»', '2026-02-03', '2026-03-01', 112050, 'RUB', '2031'],
+  uk: ['ТОВ «Ясне світло»\nРахунок на оплату № 2031 від 3 лютого 2026 р.\nБез ПДВ 100,00 грн\nСума до сплати: 1 120,50 грн\nСплатити до 1 березня 2026 р.', 'ТОВ «Ясне світло»', '2026-02-03', '2026-03-01', 112050, 'UAH', '2031'],
+};
+for (const [lang, [text, sender, docDate, dueDate, amount, currency, ref]] of Object.entries(LANGUAGES)) {
+  test(`an invoice in ${lang}`, () => {
+    const f = extract(text, cfg, { dayFirst: true, today: '2026-04-01' });
+    assert.deepEqual({ ...f }, { sender, docDate, dueDate, amount, currency, ref, iban: null });
+  });
+}

@@ -68,9 +68,14 @@ const ROOT = path.join(__dirname, '..');
 const NOT_TEXT = new Set(require('./i18n-ignore.json'));
 // A sentence or a word with a capital letter; not code, selectors, SQL or file names.
 const CODE = /^bad |^[a-z]\.\w+ |^ifnull|px\b|^dv:|\[name=|^\[data|^bar-fill|^(?:menu|dialog|dl)$|^INV_|^list=|^translateX|vendor\/|^could not load/; // SQL, selectors, styles, internal errors
-const looksLikeText = (s) => /\p{L}{2}/u.test(s) && !NOT_TEXT.has(s) && !CODE.test(s) && !/^[<#.]|[{};]\s*$|=|^\S*[_/\\]\S*$/.test(s.trim()) && (/^[“\p{Lu}]/u.test(s.trim()) || /\p{L} \p{L}/u.test(s));
+const withValue = (s) => /\{\w+\}/.test(s) && /\p{L}{2}/u.test(s.replace(/\{\w+\}/g, '')) && !/[<=;$]/.test(s);
+const looksLikeText = (s) => withValue(s) || /\p{L}{2}/u.test(s) && !NOT_TEXT.has(s) && !CODE.test(s) && !/^(?:<(?!b>)|[#.])|[{;]\s*$|^\S*}$|[^\w]}$|=|^\S*[_/\\]\S*$/.test(s.trim()) && (/^[“\p{Lu}]/u.test(s.trim()) || /\p{L} \p{L}/u.test(s));
 
 const numbered = (l) => l.strings.reduce((a, x, i) => `${a}{${i - 1}}${x}`);
+
+// Single words in small letters, and notes in the activity log.
+const ALSO = ['Ctrl', 'and', 'or', 'changed', 'missing', 'added', 'manual', 'sleep', 'no activity', 'Windows was locked', 'restore', 'password', 'none', 'day', 'minute', 'document', 'file', 'page', 'backup', 'category', 'correspondent', 'tag'];
+const NOUNS = new Set(['day', 'minute', 'document', 'file', 'page', 'backup', 'category', 'correspondent', 'tag']);
 
 /** @returns {{ texts: Map<string, string>, loose: string[] }} texts with the file they are in, and texts that bypass translation */
 function scan(pieces) {
@@ -97,6 +102,8 @@ function scan(pieces) {
     }
   }
   for (const x of ['No date', 'No correspondent', 'No category', require('../src/config/app.json').settings.otherName]) add(x, 'main/db.js');
+  for (const x of ALSO) texts.set(NOUNS.has(x) ? `#${x}` : x, 'words');
+  for (const l of require('../src/config/app.json').choices.ocrLangs) add(l.label, 'app.json');
   const { types, folders } = require('../src/config/defaults.json');
   for (const x of [...types.map((y) => y.name), ...folders]) add(x, 'defaults.json');
   return { texts, loose };

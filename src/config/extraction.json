@@ -1,15 +1,24 @@
 {
   "months": {
-    "januar": 1, "january": 1, "jan": 1, "jänner": 1, "februar": 2, "february": 2, "feb": 2, "märz": 3, "maerz": 3, "march": 3, "mär": 3, "mar": 3,
-    "april": 4, "apr": 4, "mai": 5, "may": 5, "juni": 6, "june": 6, "jun": 6, "juli": 7, "july": 7, "jul": 7, "august": 8, "aug": 8,
-    "september": 9, "sep": 9, "sept": 9, "oktober": 10, "october": 10, "okt": 10, "oct": 10, "november": 11, "nov": 11, "dezember": 12, "december": 12, "dez": 12, "dec": 12
+    "januar": 1, "january": 1, "jan": 1, "jänner": 1, "janvier": 1, "janv": 1, "gennaio": 1, "gen": 1, "enero": 1, "ene": 1, "января": 1, "січня": 1,
+    "februar": 2, "february": 2, "feb": 2, "février": 2, "févr": 2, "fevrier": 2, "febbraio": 2, "febrero": 2, "февраля": 2, "лютого": 2,
+    "märz": 3, "maerz": 3, "march": 3, "mär": 3, "mar": 3, "mars": 3, "marzo": 3, "марта": 3, "березня": 3,
+    "april": 4, "apr": 4, "avril": 4, "avr": 4, "aprile": 4, "abril": 4, "abr": 4, "апреля": 4, "квітня": 4,
+    "mai": 5, "may": 5, "maggio": 5, "mag": 5, "mayo": 5, "мая": 5, "травня": 5,
+    "juni": 6, "june": 6, "jun": 6, "juin": 6, "giugno": 6, "giu": 6, "junio": 6, "июня": 6, "червня": 6,
+    "juli": 7, "july": 7, "jul": 7, "juillet": 7, "juil": 7, "luglio": 7, "lug": 7, "julio": 7, "июля": 7, "липня": 7,
+    "august": 8, "aug": 8, "août": 8, "aout": 8, "agosto": 8, "ago": 8, "августа": 8, "серпня": 8,
+    "september": 9, "sep": 9, "sept": 9, "septembre": 9, "settembre": 9, "sett": 9, "septiembre": 9, "setiembre": 9, "сентября": 9, "вересня": 9,
+    "oktober": 10, "october": 10, "okt": 10, "oct": 10, "octobre": 10, "ottobre": 10, "ott": 10, "octubre": 10, "октября": 10, "жовтня": 10,
+    "november": 11, "nov": 11, "novembre": 11, "noviembre": 11, "ноября": 11, "листопада": 11,
+    "dezember": 12, "december": 12, "dez": 12, "dec": 12, "décembre": 12, "decembre": 12, "déc": 12, "dicembre": 12, "dic": 12, "diciembre": 12, "декабря": 12, "грудня": 12
   },
-  "dateWords": ["rechnungsdatum", "belegdatum", "ausstellungsdatum", "invoice date", "date of issue", "issue date", "datum", "date", "vom"],
-  "dueWords": ["zahlbar bis", "fällig am", "fällig bis", "fälligkeit", "fälligkeitsdatum", "zahlungsziel", "bis spätestens", "spätestens bis", "spätestens zum", "bis zum", "due date", "payment due", "due by", "due on", "pay by"],
-  "amountWords": ["rechnungsbetrag", "gesamtbetrag", "endbetrag", "zahlbetrag", "zu zahlen", "zu zahlender betrag", "gesamtsumme", "bruttobetrag", "gesamt", "summe", "amount due", "total due", "grand total", "balance due", "total"],
-  "amountSkip": ["zwischensumme", "subtotal", "netto", "net total"],
-  "currencies": { "€": "EUR", "eur": "EUR", "euro": "EUR", "$": "USD", "usd": "USD", "£": "GBP", "gbp": "GBP", "chf": "CHF", "pln": "PLN", "zł": "PLN", "uah": "UAH", "₴": "UAH" },
-  "refWords": ["rechnungsnummer", "rechnungs-nr", "rechnung nr", "rechnungsnr", "invoice number", "invoice no", "invoice #", "belegnummer", "aktenzeichen", "vertragsnummer", "kundennummer", "reference number", "customer number"],
-  "companyForms": ["gmbh & co. kg", "gmbh", "ag", "ug", "kg", "ohg", "e.v.", "eg", "se", "ltd", "ltd.", "limited", "llc", "inc", "inc.", "plc", "s.a.", "s.a.r.l.", "b.v.", "corp.", "kgaa"],
-  "companyPrefixes": ["finanzamt", "amtsgericht", "stadtwerke", "sparkasse", "volksbank", "landratsamt", "bundesagentur", "deutsche rentenversicherung", "techniker krankenkasse", "aok"]
+  "dateWords": ["rechnungsdatum", "belegdatum", "ausstellungsdatum", "invoice date", "date of issue", "issue date", "datum", "date", "vom", "date de facturation", "date de la facture", "date d'émission", "date d’émission", "data fattura", "data di emissione", "data emissione", "fecha de factura", "fecha de emisión", "fecha de expedición", "дата выставления", "дата документа", "дата виставлення", "data", "fecha", "дата", "от", "від"],
+  "dueWords": ["zahlbar bis", "fällig am", "fällig bis", "fälligkeit", "fälligkeitsdatum", "zahlungsziel", "bis spätestens", "spätestens bis", "spätestens zum", "bis zum", "due date", "payment due", "due by", "due on", "pay by", "à payer avant le", "payable avant le", "date d'échéance", "date d’échéance", "échéance", "date limite de paiement", "scadenza", "data di scadenza", "da pagare entro", "entro il", "fecha de vencimiento", "vencimiento", "fecha límite de pago", "pagar antes del", "оплатить до", "срок оплаты", "срок оплаты до", "оплатити до", "термін оплати", "термін оплати до", "сплатити до"],
+  "amountWords": ["rechnungsbetrag", "gesamtbetrag", "endbetrag", "zahlbetrag", "zu zahlen", "zu zahlender betrag", "gesamtsumme", "bruttobetrag", "amount due", "total due", "grand total", "balance due", "montant total", "total ttc", "net à payer", "montant à payer", "total à payer", "importo totale", "totale da pagare", "totale fattura", "totale documento", "importe total", "total a pagar", "total factura", "итого к оплате", "всего к оплате", "сумма к оплате", "усього до сплати", "всього до сплати", "разом до сплати", "сума до сплати", "до сплати", "к оплате", "gesamt", "summe", "total", "totale", "importe", "montant", "итого", "всего", "разом", "усього", "всього"],
+  "amountSkip": ["zwischensumme", "subtotal", "netto", "net total", "sous-total", "total ht", "subtotale", "totale imponibile", "imponibile", "base imponible", "подытог", "без ндс", "проміжний підсумок", "без пдв"],
+  "currencies": {"€": "EUR", "eur": "EUR", "euro": "EUR", "$": "USD", "usd": "USD", "£": "GBP", "gbp": "GBP", "chf": "CHF", "pln": "PLN", "zł": "PLN", "uah": "UAH", "₴": "UAH", "₽": "RUB", "руб": "RUB", "rub": "RUB", "грн": "UAH"},
+  "refWords": ["rechnungsnummer", "rechnungs-nr", "rechnung nr", "rechnungsnr", "invoice number", "invoice no", "invoice #", "belegnummer", "aktenzeichen", "vertragsnummer", "kundennummer", "reference number", "customer number", "numéro de facture", "facture n°", "facture no", "référence client", "numéro de contrat", "numero fattura", "fattura n.", "fattura n°", "codice cliente", "numero contratto", "número de factura", "factura n.º", "factura nº", "nº de factura", "número de cliente", "número de contrato", "счет №", "счёт №", "счет на оплату №", "счёт на оплату №", "счет-фактура №", "счёт-фактура №", "договор №", "рахунок №", "рахунок на оплату №", "рахунок-фактура №", "договір №"],
+  "companyForms": ["gmbh & co. kg", "gmbh", "ag", "ug", "kg", "ohg", "e.v.", "eg", "se", "ltd", "ltd.", "limited", "llc", "inc", "inc.", "plc", "s.a.", "s.a.r.l.", "b.v.", "corp.", "kgaa", "sarl", "sas", "sasu", "eurl", "s.a.s.", "srl", "s.r.l.", "s.p.a.", "s.n.c.", "s.l.", "s.l.u."],
+  "companyPrefixes": ["finanzamt", "amtsgericht", "stadtwerke", "sparkasse", "volksbank", "landratsamt", "bundesagentur", "deutsche rentenversicherung", "techniker krankenkasse", "aok", "direction générale des finances publiques", "caisse d'allocations familiales", "caisse d’allocations familiales", "assurance maladie", "agenzia delle entrate", "comune di", "agencia tributaria", "ayuntamiento de", "seguridad social", "ооо", "оао", "зао", "пао", "ао", "ип", "тов", "прат", "ат", "фоп"]
 }

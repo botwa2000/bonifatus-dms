@@ -1,16 +1,16 @@
 {
   "types": [
-    { "name": "Invoice", "code": "INV", "words": ["rechnung", "invoice", "rechnungsnummer", "invoice number", "facture"] },
-    { "name": "Contract", "code": "CON", "words": ["vertrag", "contract", "agreement", "vertragsnummer"] },
-    { "name": "Bank statement", "code": "BNK", "words": ["kontoauszug", "bank statement", "account statement", "depotauszug"] },
-    { "name": "Tax document", "code": "TAX", "words": ["steuerbescheid", "einkommensteuer", "finanzamt", "tax assessment", "tax return", "umsatzsteuer-voranmeldung"] },
-    { "name": "Insurance", "code": "INS", "words": ["versicherungsschein", "versicherungsnummer", "insurance policy", "police nr", "beitragsrechnung"] },
-    { "name": "Payslip", "code": "PAY", "words": ["gehaltsabrechnung", "entgeltabrechnung", "lohnabrechnung", "payslip", "lohnsteuerbescheinigung"] },
-    { "name": "Medical", "code": "MED", "words": ["arztbrief", "befund", "diagnose", "medical report", "patient"] },
-    { "name": "Certificate", "code": "CER", "words": ["zeugnis", "urkunde", "certificate", "bescheinigung"] },
-    { "name": "Receipt", "code": "REC", "words": ["kassenbon", "quittung", "receipt", "beleg-nr"] },
-    { "name": "Letter", "code": "LET", "words": ["sehr geehrte", "dear sir", "dear madam"] },
-    { "name": "Manual", "code": "MAN", "words": ["bedienungsanleitung", "gebrauchsanweisung", "user manual", "user guide"] }
+    {"name": "Invoice", "code": "INV", "words": ["rechnung", "invoice", "rechnungsnummer", "invoice number", "facture", "numéro de facture", "fattura", "numero fattura", "factura", "número de factura", "счет на оплату", "счёт на оплату", "счет-фактура", "счёт-фактура", "рахунок на оплату", "рахунок-фактура"]},
+    {"name": "Contract", "code": "CON", "words": ["vertrag", "contract", "agreement", "vertragsnummer", "contrat", "contratto", "contrato", "договор", "договір"]},
+    {"name": "Bank statement", "code": "BNK", "words": ["kontoauszug", "bank statement", "account statement", "depotauszug", "relevé de compte", "relevé bancaire", "estratto conto", "extracto bancario", "extracto de cuenta", "выписка по счету", "выписка по счёту", "банковская выписка", "виписка з рахунку", "банківська виписка"]},
+    {"name": "Tax document", "code": "TAX", "words": ["steuerbescheid", "einkommensteuer", "finanzamt", "tax assessment", "tax return", "umsatzsteuer-voranmeldung", "avis d'imposition", "avis d’imposition", "impôt sur le revenu", "agenzia delle entrate", "dichiarazione dei redditi", "agencia tributaria", "declaración de la renta", "налоговая декларация", "налоговое уведомление", "податкова декларація", "податкове повідомлення"]},
+    {"name": "Insurance", "code": "INS", "words": ["versicherungsschein", "versicherungsnummer", "insurance policy", "police nr", "beitragsrechnung", "contrat d'assurance", "contrat d’assurance", "police d'assurance", "police d’assurance", "polizza", "póliza", "страховой полис", "договор страхования", "страховий поліс", "договір страхування"]},
+    {"name": "Payslip", "code": "PAY", "words": ["gehaltsabrechnung", "entgeltabrechnung", "lohnabrechnung", "payslip", "lohnsteuerbescheinigung", "bulletin de paie", "fiche de paie", "bulletin de salaire", "busta paga", "cedolino", "nómina", "recibo de salarios", "расчетный лист", "расчётный лист", "расчетный листок", "розрахунковий лист"]},
+    {"name": "Medical", "code": "MED", "words": ["arztbrief", "befund", "diagnose", "medical report", "patient", "compte rendu médical", "ordonnance", "referto", "cartella clinica", "informe médico", "paciente", "paziente", "диагноз", "пациент", "діагноз", "пацієнт"]},
+    {"name": "Certificate", "code": "CER", "words": ["zeugnis", "urkunde", "certificate", "bescheinigung", "certificat", "attestation", "certificato", "certificado", "attestato", "свидетельство", "справка", "сертификат", "свідоцтво", "довідка", "сертифікат"]},
+    {"name": "Receipt", "code": "REC", "words": ["kassenbon", "quittung", "receipt", "beleg-nr", "ticket de caisse", "reçu", "scontrino", "ricevuta", "recibo", "ticket de compra", "кассовый чек", "товарный чек", "квитанция", "касовий чек", "товарний чек", "квитанція"]},
+    {"name": "Letter", "code": "LET", "words": ["sehr geehrte", "dear sir", "dear madam", "madame, monsieur", "cher monsieur", "chère madame", "egregio", "gentile", "estimado", "estimada", "уважаемый", "уважаемая", "шановний", "шановна"]},
+    {"name": "Manual", "code": "MAN", "words": ["bedienungsanleitung", "gebrauchsanweisung", "user manual", "user guide", "mode d'emploi", "mode d’emploi", "manuel d'utilisation", "manuel d’utilisation", "manuale d'uso", "manuale d’uso", "istruzioni per l'uso", "manual de usuario", "manual de instrucciones", "руководство пользователя", "инструкция по эксплуатации", "посібник користувача", "інструкція з експлуатації"]}
   ],
   "folders": ["Finance", "Taxes", "Insurance", "Home", "Work", "Health", "Vehicle", "Personal"]
 }

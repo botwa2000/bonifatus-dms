@@ -29,7 +29,7 @@ export function findDates(text, cfg, { dayFirst = true } = {}) {
     add(m, m[3], dayIsFirst ? m[2] : m[1], dayIsFirst ? m[1] : m[2]);
   }
   const months = Object.keys(cfg.months).sort((a, b) => b.length - a.length).map(reEsc).join('|');
-  for (const m of text.matchAll(new RegExp(`(?<!\\d)(\\d{1,2})(?:\\.|st|nd|rd|th)?\\s{1,3}(${months})\\.?,?\\s{1,3}(\\d{4})(?!\\d)`, 'giu'))) add(m, m[3], cfg.months[m[2].toLowerCase()], m[1]);
+  for (const m of text.matchAll(new RegExp(`(?<!\\d)(\\d{1,2})(?:\\.|st|nd|rd|th|er|º|°)?\\s{1,3}(?:de\\s)?(${months})\\.?,?\\s{1,3}(?:del?\\s)?(\\d{4})(?!\\d)`, 'giu'))) add(m, m[3], cfg.months[m[2].toLowerCase()], m[1]);
   for (const m of text.matchAll(new RegExp(`(?<!\\p{L})(${months})\\.?\\s{1,3}(\\d{1,2})(?:st|nd|rd|th)?,?\\s{1,3}(\\d{4})(?!\\d)`, 'giu'))) add(m, m[3], cfg.months[m[1].toLowerCase()], m[2]);
   return out.sort((a, b) => a.at - b.at);
 }
@@ -44,7 +44,7 @@ export function toCents(s) {
 
 function findAmount(text, cfg) {
   const symbols = Object.keys(cfg.currencies).sort((a, b) => b.length - a.length).map(reEsc).join('|');
-  const num = '\\d{1,3}(?:[.,\'’ ]\\d{3}){0,3}[.,]\\d{2}|\\d{1,9}[.,]\\d{2}';
+  const num = '\\d{1,3}(?:[.,\'’ \u00a0\u202f]\\d{3}){0,3}[.,]\\d{2}|\\d{1,9}[.,]\\d{2}';
   const hits = [];
   for (const m of text.matchAll(new RegExp(`(?:(${symbols})\\s{0,3})?(?<![\\d.,])(${num})(?![\\d]|[.,]\\d)(?:\\s{0,3}(${symbols})(?!\\p{L}))?`, 'giu'))) {
     const cents = toCents(m[2]);
@@ -94,7 +94,7 @@ export function findIban(text) {
 
 function findRef(text, cfg) {
   for (const m of text.matchAll(wordRe(cfg.refWords))) {
-    const r = /^[\s.:#]{0,6}(?:nr\.?|no\.?)?[\s.:#]{0,4}([A-Z0-9][A-Z0-9\-/._]{2,30})/i.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 50));
+    const r = /^[\s.:#]{0,6}(?:nr\.?|no\.?|n[°º.]|№)?[\s.:#]{0,4}([A-Z0-9][A-Z0-9\-/._]{2,30})/i.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 50));
     if (r && (r[1].match(/\d/g) || []).length >= 3) return r[1].replace(/[-/._]+$/, '');
   }
   return null;
@@ -104,7 +104,7 @@ function findRef(text, cfg) {
 function findSender(text, cfg) {
   const forms = cfg.companyForms.map(reEsc).sort((a, b) => b.length - a.length).join('|');
   const isCompany = new RegExp(`^(.{2,60}?\\s(?:${forms}))(?![\\p{L}\\p{N}])`, 'iu');
-  const isOffice = new RegExp(`^((?:${cfg.companyPrefixes.map(reEsc).join('|')})(?:\\s[\\p{L}.\\-]{2,30}){0,3})`, 'iu');
+  const isOffice = new RegExp(`^((?:${cfg.companyPrefixes.map(reEsc).join('|')})(?:\\s[\\p{L}.\\-«»“”„"]{2,30}){0,3})`, 'iu');
   for (const raw of text.slice(0, 4000).split('\n').slice(0, 60)) {
     const line = raw.replace(/\s+/g, ' ').trim();
     if (line.length < 4 || line.length > 160) continue;

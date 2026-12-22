@@ -6,7 +6,7 @@ import { introduce } from './slides.js';
 
 const page = $('#view-page');
 const card = (title, ic, body) => L`<section class="info-card help">${title ? `<h2>${icon(ic, 18)}${esc(t(title))}</h2>` : ''}${body}</section>`;
-const kbd = (k) => k.split('+').map((p) => `<kbd>${esc(p)}</kbd>`).join('+');
+const kbd = (k) => k.split('+').map((p) => `<kbd>${esc(t(p))}</kbd>`).join('+');
 
 const STEPS = [
   ['Add documents', 'Drag files or whole folders into the window, click <b>Add documents</b>, or press <kbd>Ctrl</kbd>+<kbd>V</kbd> to paste. PDFs, photos, scans, Word, Excel and e-mails (.eml) all work. Under <b>Settings → Adding documents</b> you can watch a folder, for example where your scanner saves.'],
@@ -32,7 +32,7 @@ const SEARCH = [
 
 const KEYS = [
   ['Ctrl+K', 'Search'], ['Ctrl+O', 'Add files'], ['Ctrl+V', 'Add from the clipboard'], ['Ctrl+L', 'Lock now'],
-  ['Ctrl+A', 'Select all in a list'], ['Delete', 'Move to the trash'], ['Alt+← / Alt+→', 'Previous / next document'],
+  ['Ctrl+A', 'Select all in a list'], ['Del', 'Move to the trash'], ['Alt+← / Alt+→', 'Previous / next document'],
   ['F', 'Favorite (in a document)'], ['Ctrl+P', 'Print'], ['Esc', 'Close the document'], ['F1', 'This help'],
 ];
 
