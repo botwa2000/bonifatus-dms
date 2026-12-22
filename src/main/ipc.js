@@ -63,7 +63,8 @@ function registerIpc(ctx) {
   };
   const helloState = async () => {
     const s = helloSlot();
-    return { available: await hello.isAvailable(), on: !!s, passwordDue: !!s && passwordDue(s), everyDays: cfg.hello.passwordEveryDays };
+    const available = await hello.isAvailable();
+    return { available, on: !!s, passwordDue: !!s && passwordDue(s), everyDays: cfg.hello.passwordEveryDays, offer: available && !s && !prefs.get('helloDeclined') };
   };
   handle('hello:state', helloState, { open: true });
   handle('hello:on', async (pw) => {
@@ -76,9 +77,12 @@ function registerIpc(ctx) {
     prefs.set('hello', { ...slot, name, passwordAt: Date.now() });
     return helloState();
   });
+  // "Not now" after the offer that follows a password unlock: don't ask again (Settings still has the switch).
+  handle('hello:decline', () => (prefs.set('helloDeclined', true), helloState()));
   handle('hello:off', async () => {
     const s = prefs.get('hello');
     prefs.set('hello', null);
+    prefs.set('helloDeclined', true); // turned off on purpose: no offer after the next password unlock
     if (s) {
       await hello.remove(s.name);
       vault.store.log('vault.helloOff');

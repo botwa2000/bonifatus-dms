@@ -1,5 +1,5 @@
 // Everything before the vault is open: first start, unlocking, recovery, restoring a backup.
-import { $, $$, call, esc, fillIcons, formatTime, on, toast } from './util.js';
+import { $, $$, call, dialog, esc, fillIcons, formatTime, on, toast } from './util.js';
 import { icon } from './icons.js';
 
 const gate = $('#gate');
@@ -97,8 +97,10 @@ async function unlock() {
     <form>${pwField('pw', 'Master password', 'current-password')}<p class="err" role="alert"></p><button class="${useHello ? 'btn-outline' : 'btn-primary'}" type="submit">Unlock</button></form>
     <div class="gate-links"><button class="link-btn" id="g-forgot">Forgot password?</button><button class="link-btn" id="g-restore">Restore a backup</button></div>`);
   form(async () => {
-    await call('vault:unlock', $('#pw').value);
+    const pw = $('#pw').value;
+    await call('vault:unlock', pw);
     done();
+    if (hello.offer) offerHello(pw);
   });
   $('#g-forgot').onclick = recover;
   $('#g-restore').onclick = restore;
@@ -204,6 +206,20 @@ on('backup', (p) => {
   const b = $('form [type=submit]', gate);
   if (p && b?.disabled && !gate.hidden) b.textContent = `Checking ${p.done} of ${p.total}…`;
 });
+
+// After a password unlock on a PC with Windows Hello: offer it once, with the password just typed.
+async function offerHello(pw) {
+  const ok = await dialog({
+    title: 'Unlock with your fingerprint next time?',
+    body: `<p>This PC has Windows Hello. BoniDMS can unlock with your fingerprint, face or Windows PIN instead of the master password.</p><p class="muted small">Windows then asks you to confirm with your fingerprint. The key stays on this PC. The master password is still asked every few weeks. You can change this in Settings → Security.</p>`,
+    ok: 'Turn on',
+    cancel: 'Not now',
+    read: async () => (await call('hello:on', pw), true),
+  }).catch(() => false);
+  pw = '';
+  if (ok) toast('Windows Hello is on. Next time, unlock with your fingerprint.', { long: true });
+  else await call('hello:decline').catch(() => {});
+}
 
 function done() {
   gate.innerHTML = '';

@@ -11,6 +11,7 @@ const VALID = {
   window: (b) => [b?.x, b?.y].every((n) => Number.isInteger(n) && Math.abs(n) <= 16000) && [[b?.width, 900], [b?.height, 600]].every(([n, lo]) => Number.isInteger(n) && n >= lo && n <= 16000),
   vaultDir: (x) => typeof x === 'string' && path.isAbsolute(x) && !/^[\\/]{2}/.test(x),
   programCheck: (x) => typeof x?.version === 'string' && x.version.length < 30 && ['ok', 'problems'].includes(x.status),
+  helloDeclined: (x) => typeof x === 'boolean',
   // Windows Hello: the vault key wrapped by a key only this PC's TPM can produce, after fingerprint, face or PIN.
   hello: (x) => /^[0-9a-f]{32}$/.test(x?.id) && typeof x.name === 'string' && x.name.length <= 100 && [x.challenge, x.key].every((s) => typeof s === 'string' && /^[A-Za-z0-9+/=]{20,200}$/.test(s)) && Number.isFinite(x.passwordAt),
 };

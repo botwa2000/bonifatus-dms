@@ -243,8 +243,11 @@ try {
   await check('unlocked again with all documents', async () => (await call('stats')).docs === rows.length + 1, (await call('stats')).docs);
 
   // Windows Hello (the test stand-in answers instead of a fingerprint reader)
+  await check('after a password unlock, Windows Hello is offered', () => until(async () => /fingerprint next time/.test((await page.textContent('#dlg').catch(() => '')) || ''), 8000));
+  await shot('15a-hello-offer');
   await check('Windows Hello needs the right password', async () => (await x.raw('hello:on', 'not the password')).code === 'wrong');
-  await check('Windows Hello can be turned on', async () => (await call('hello:on', PASSWORD)).on === true);
+  await page.click('#dlg button[type=submit]');
+  await check('Windows Hello can be turned on from the offer', () => until(async () => (await call('hello:state')).on));
   await page.click('.sidebar [data-route=settings]');
   await check('Settings show Windows Hello as on', () => until(async () => (await page.getAttribute('[data-do=hello]', 'aria-checked')) === 'true'));
   await page.keyboard.press('Control+l');
@@ -260,6 +263,7 @@ try {
   await check('without Windows Hello the password is asked', async () => !(await page.$('#g-hello')));
   await x.unlock();
   await page.waitForSelector('#app:not([hidden])');
+  await check('turned off on purpose: not offered again', async () => (await call('hello:state')).offer === false && !(await page.isVisible('#dlg[open]')));
   await call('settings:set', { theme: 'dark' });
   await page.reload();
   await page.waitForSelector('.tiles');
