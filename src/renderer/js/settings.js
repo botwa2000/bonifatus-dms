@@ -3,7 +3,7 @@ import { $, ask, attempt, call, confirmBox, dialog, esc, fillIcons, formatTime, 
 import { icon } from './icons.js';
 import { passwordParts } from './gate.js';
 import { L, lang, languages, t } from './i18n.js';
-import { chosen, follow, folderForm, openRisks, protectCards, readFolder, storageCards, wireFolder } from './choices.js';
+import { chosen, follow, folderForm, helloOnlyNote, openRisks, protectCards, readFolder, storageCards, wireFolder } from './choices.js';
 
 const page = $('#view-page');
 const row = (title, sub, control) => L`<div class="set-row"><div class="t"><b>${esc(t(title))}</b>${sub ? `<span>${esc(t(sub))}</span>` : ''}</div>${control}</div>`;
@@ -31,7 +31,7 @@ export async function settings(app) {
       ${row('Categories', 'Names, short codes and the words they are recognised by.', btn('types', 'Edit…', 'grid'))}`)}
     ${card('Security', 'shield', `
       ${mode === 'none' ? L`<div class="warn">BoniDMS has no protection. Anyone who uses your Windows account can open it.</div>` : ''}
-      ${row('Protection', { password: 'Password', hello: 'Fingerprint, face or Windows PIN', none: 'No protection' }[mode] || 'Password', btn('protect', 'Change…', 'shield'))}
+      ${row('Protection', { password: hello.on ? 'Fingerprint and password' : 'Password only', hello: 'Fingerprint only', none: 'No protection' }[mode] || 'Password only', btn('protect', 'Change…', 'shield'))}
       ${mode === 'password' ? row('Master password', 'Nobody can reset it without your recovery key.', btn('password', 'Change…', 'key')) : ''}
       ${row('Recovery key', 'Create a new one if the old key was lost or seen by someone.', btn('recovery', 'New key…', 'key'))}
       ${mode !== 'password' ? '' : row('Unlock with Windows Hello', hello.available ? t('Fingerprint, face or Windows PIN, on this PC only. The master password is still asked every {n} days.', { n: hello.everyDays }) : 'Not available: set up a fingerprint, face or PIN in Windows Settings → Accounts → Sign-in options.', L`<button class="switch" role="switch" aria-checked="${hello.on}" data-do="hello" aria-label="Unlock with Windows Hello" ${hello.available || hello.on ? '' : 'disabled'}></button>`)}
@@ -201,10 +201,13 @@ const actions = {
   },
   async protect(app, again) {
     const hello = await call('hello:state');
+    const keeps = hasPassword(app);
+    const now = keeps && hello.on ? 'both' : app.config.protection;
     const ok = await dialog({
       title: 'How BoniDMS is protected', wide: true, ok: 'Apply',
-      body: L`${hasPassword(app) ? currentPassword() : ''}<div class="choices">${protectCards(app.config.protection, hello.available)}</div>
-        <div data-for="password" class="form"><label class="field"><span>New password</span><input type="password" id="p1" autocomplete="new-password"></label>${passwordParts.strengthBar}<label class="field"><span>Repeat new password</span><input type="password" id="p2" autocomplete="new-password"></label></div>
+      body: L`${keeps ? currentPassword() : ''}<div class="choices">${protectCards(now, hello.available)}</div>
+        <div data-for="both password" class="form">${keeps ? L`<p class="muted small">Leave the new password empty to keep the current one.</p>` : ''}<label class="field"><span>New password</span><input type="password" id="p1" autocomplete="new-password"></label>${passwordParts.strengthBar}<label class="field"><span>Repeat new password</span><input type="password" id="p2" autocomplete="new-password"></label></div>
+        <div data-for="hello" class="form">${helloOnlyNote()}</div>
         <div data-for="none" class="form">${openRisks()}</div><p class="muted small">Your recovery key stays valid.</p>`,
       setup: (d) => {
         passwordParts.watchStrength($('#p1', d));
@@ -212,7 +215,7 @@ const actions = {
       },
       read: async (d) => {
         const protect = chosen(d, 'protect');
-        if (protect === 'password' && $('#p1', d).value !== $('#p2', d).value) throw new Error('The two new passwords are different.');
+        if (['both', 'password'].includes(protect) && $('#p1', d).value !== $('#p2', d).value) throw new Error('The two new passwords are different.');
         await call('protect:set', { protect, password: $('#p1', d).value, acceptOpen: $('#p-accept', d).checked }, $('input[autocomplete=current-password]', d)?.value ?? null);
         return true;
       },

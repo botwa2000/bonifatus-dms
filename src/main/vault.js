@@ -230,7 +230,7 @@ class Vault extends EventEmitter {
     try {
       return c.open(kek, Buffer.from(slot.key, 'base64'), aad(h.id, 'hello'));
     } catch {
-      throw new VaultError('hello', 'Windows Hello no longer opens this vault. Use your password or recovery key and turn Windows Hello on again in Settings.');
+      throw new VaultError('hellogone', 'Windows Hello no longer opens this vault.');
     } finally {
       c.wipe(kek);
     }

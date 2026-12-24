@@ -54,21 +54,25 @@ export function wireFolder(box) {
 }
 export const readFolder = (box) => ({ importMode: $('#s-mode', box).value, naming: $('#s-naming', box).value, namePattern: $('#s-pattern', box).value.trim(), acceptReadable: $('#s-accept', box)?.checked ?? false });
 
-export const protectCards = (now, hello) => card('protect', 'password', now === 'password', 'key', 'Password', 'You enter it when BoniDMS starts. With Windows Hello you can also use your fingerprint or face afterwards.')
-  + card('protect', 'hello', now === 'hello', 'fingerprint', 'Fingerprint, face or Windows PIN', hello ? 'Windows Hello opens BoniDMS on this PC. There is no password to remember.' : 'Not available: set up Windows Hello in Windows Settings → Accounts → Sign-in options.', !hello)
+/** @param hello whether Windows Hello is set up on this PC */
+export const protectCards = (now, hello) => card('protect', 'both', now === 'both', 'fingerprint', 'Fingerprint and password', hello ? 'Your fingerprint, face or Windows PIN opens BoniDMS. The password is your second way in and is still asked every few weeks.' : NO_HELLO, !hello)
+  + card('protect', 'password', now === 'password', 'key', 'Password only', 'You enter it every time BoniDMS starts or was locked.')
+  + card('protect', 'hello', now === 'hello', 'fingerprint', 'Fingerprint only', hello ? 'Your fingerprint, face or Windows PIN opens BoniDMS on this PC. There is no password to remember.' : NO_HELLO, !hello)
   + card('protect', 'none', now === 'none', 'eye', 'No protection', 'BoniDMS opens by itself for your Windows account.');
+const NO_HELLO = 'Not available: set up Windows Hello in Windows Settings → Accounts → Sign-in options.';
+export const helloOnlyNote = () => L`<div class="warn">Keep your recovery key at hand: without a password it is the only other way in, for example on a new PC.</div>`;
 export const openRisks = () => L`<div class="warn"><b>Please consider:</b><ul>
     <li>Anyone who sits at this PC while you are signed in to Windows can open BoniDMS and read, change or delete everything in it.</li>
     <li>Programs that run in your Windows account, also harmful ones, can get at your documents more easily.</li>
     <li>BoniDMS never locks itself.</li></ul></div>
   <label class="check"><input type="checkbox" id="p-accept"><span>I understand these risks and accept them.</span></label>`;
 
-/** Shows only the parts that belong to the chosen card: [data-for="value"]. */
+/** Shows only the parts that belong to the chosen card: [data-for="value other"]. */
 export function follow(box, name) {
   const run = () => {
     const now = $(`input[name=${name}]:checked`, box)?.value;
     for (const el of $$('[data-for]', box)) {
-      el.hidden = el.dataset.for !== now;
+      el.hidden = !el.dataset.for.split(' ').includes(now);
       for (const f of $$('input', el)) f.disabled = el.hidden;
     }
   };

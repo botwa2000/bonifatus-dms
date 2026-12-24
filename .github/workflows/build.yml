@@ -72,6 +72,8 @@ jobs:
       - name: Folder, protection and language tests
         timeout-minutes: 12
         run: node test/folder-e2e.mjs shots
+      - name: Every way to protect and open BoniDMS
+        run: node test/protect-e2e.mjs shots
 
       - name: Build release installer (all security fuses on)
         run: npx electron-builder --win --x64 --publish never

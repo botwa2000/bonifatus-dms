@@ -157,7 +157,7 @@ test('vault: Windows Hello slot opens only with the same signature', async () =>
   assert.equal(slot.id, vault.headerId());
   assert.ok(!JSON.stringify(slot).includes(PW));
   vault.lock();
-  await assert.rejects(vault.unlockWithHello(slot, sign(crypto.randomBytes(32))), (e) => e.code === 'hello');
+  await assert.rejects(vault.unlockWithHello(slot, sign(crypto.randomBytes(32))), (e) => e.code === 'hellogone');
   assert.equal(vault.unlocked, false);
   await assert.rejects(vault.unlockWithHello({ ...slot, id: 'f'.repeat(32) }, sign(tpm)), (e) => e.code === 'hello');
   await assert.rejects(vault.unlockWithHello(slot, async () => Buffer.alloc(8)), (e) => e.code === 'hello');

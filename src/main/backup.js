@@ -159,6 +159,13 @@ function findBackups(dir) {
   return roots.filter((r) => fs.existsSync(path.join(r, HEADER_FILE))).flatMap((root) => snapshots(root).map((s) => ({ root, snapshot: s, date: snapshotDate(s) }))).sort((a, b) => b.snapshot.localeCompare(a.snapshot));
 }
 
+/** Moves a vault folder out of the way, next to where it was. Nothing is ever deleted. */
+async function setAside(dir, why) {
+  const aside = `${dir}-${why}-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  await fs.promises.rename(dir, aside);
+  return aside;
+}
+
 /**
  * Restores a backup into `vaultDir`. Everything is copied and checked (password, index, every
  * file) next to the target first. An existing vault is moved aside, never deleted.
@@ -202,10 +209,8 @@ async function restore({ root, snapshot }, secret, vaultDir, onProgress = () => 
   }
   let aside = null;
   if (fs.existsSync(vaultDir)) {
-    if (fs.readdirSync(vaultDir).length) {
-      aside = `${vaultDir}-before-restore-${new Date().toISOString().replace(/[:.]/g, '-')}`;
-      await fs.promises.rename(vaultDir, aside);
-    } else await fs.promises.rmdir(vaultDir);
+    if (fs.readdirSync(vaultDir).length) aside = await setAside(vaultDir, 'before-restore');
+    else await fs.promises.rmdir(vaultDir);
   }
   await fs.promises.rename(stage, vaultDir);
   return { aside };
@@ -231,4 +236,4 @@ async function verifyVault(vault, onProgress = () => {}) {
   return report;
 }
 
-module.exports = { Backup, findBackups, restore, verifyVault, snapshots };
+module.exports = { Backup, findBackups, restore, setAside, verifyVault, snapshots };

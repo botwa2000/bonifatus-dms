@@ -74,7 +74,7 @@ const looksLikeText = (s) => withValue(s) || /\p{L}{2}/u.test(s) && !NOT_TEXT.ha
 const numbered = (l) => l.strings.reduce((a, x, i) => `${a}{${i - 1}}${x}`);
 
 // Single words in small letters, and notes in the activity log.
-const ALSO = ['Ctrl', 'and', 'or', 'changed', 'missing', 'added', 'manual', 'sleep', 'no activity', 'Windows was locked', 'restore', 'password', 'none', 'day', 'minute', 'document', 'file', 'page', 'backup', 'category', 'correspondent', 'tag'];
+const ALSO = ['Ctrl', 'password and Windows Hello', 'and', 'or', 'changed', 'missing', 'added', 'manual', 'sleep', 'no activity', 'Windows was locked', 'restore', 'password', 'none', 'day', 'minute', 'document', 'file', 'page', 'backup', 'category', 'correspondent', 'tag'];
 const NOUNS = new Set(['day', 'minute', 'document', 'file', 'page', 'backup', 'category', 'correspondent', 'tag']);
 
 /** @returns {{ texts: Map<string, string>, loose: string[] }} texts with the file they are in, and texts that bypass translation */

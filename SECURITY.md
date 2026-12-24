@@ -13,16 +13,17 @@ Report security problems privately through GitHub's **Report a vulnerability** (
 
 | Protection | How the key is kept |
 |---|---|
-| Password | wrapped with the password (below) |
-| Windows Hello only | wrapped with a signature of this PC's TPM; no password exists |
+| Fingerprint and password | wrapped twice: with the password, and with a signature of this PC's TPM |
+| Password only | wrapped with the password (below) |
+| Fingerprint only (Windows Hello) | wrapped with a signature of this PC's TPM; no password exists |
 | None | wrapped by Windows for this Windows account (DPAPI). Protects a stolen disk or a copied vault, not against anybody or any program using this account |
 
-Each choice with less protection needs an explicit confirmation of its risks, checked again in the main process. A recovery key is always created. The threat table below describes the encrypted vault with a password; the rows that say "encrypted" do not apply to current documents in a normal folder.
+Each choice with less protection needs an explicit confirmation of its risks, checked again in the main process. A recovery key is always created. The choice is part of the setup; a vault from an older version gets it right after the next unlock, and the lock screen and Settings lead to it at any time, always after the current proof. Someone without password and recovery key can only start a new vault: the old one is moved aside, still encrypted. The threat table below describes the encrypted vault with a password; the rows that say "encrypted" do not apply to current documents in a normal folder.
 
 ## Design in short
 
 - **Keys**: master password → scrypt (N=2¹⁷, r=8, p=1, 128 MB per guess) → unwraps a random 256-bit master key. A 150-bit random recovery key is a second, independent way to unwrap it. HKDF-SHA256 derives separate keys for files, index and activity log.
-- **Windows Hello** (optional, Settings): turning it on asks for the master password, then Windows creates an RSA key in this PC's TPM. BoniDMS has Windows sign a random challenge with it; HKDF-SHA256 of the signature wraps the master key. The wrapped key and the challenge stay on this PC (settings file), never in the vault or its backups, and only that TPM, after fingerprint, face or Windows PIN, can produce the signature again. The master password is still asked every 14 days (`hello.passwordEveryDays`), so it is not forgotten. The small helper that talks to Windows Hello (`native/hello/BoniDMSHello.cs`) is built from source with the C# compiler that ships with Windows.
+- **Windows Hello** (optional): turning it on asks for the master password, then Windows creates an RSA key in this PC's TPM. BoniDMS has Windows sign a random challenge with it; HKDF-SHA256 of the signature wraps the master key. The wrapped key and the challenge stay on this PC (settings file), never in the vault or its backups, and only that TPM, after fingerprint, face or Windows PIN, can produce the signature again. Each time it is turned on a new key is made, and the old one is deleted only after the new one is confirmed and saved, so cancelling never locks anyone out. The master password is still asked every 14 days (`hello.passwordEveryDays`), so it is not forgotten. The small helper that talks to Windows Hello (`native/hello/BoniDMSHello.cs`) is built from source with the C# compiler that ships with Windows.
 - **Documents**: AES-256-GCM in 1 MB pieces, a new random key for every file. Each piece is bound to its file, position and end, so changed, cut, reordered or swapped files are detected.
 - **Index** (titles, text, previews, notes, settings, log): SQLCipher 4 format, AES-256 with an HMAC on every page.
 - **While locked**, BoniDMS holds no key, no open database and no document processor, and the window is reloaded.
@@ -52,6 +53,7 @@ Each choice with less protection needs an explicit confirmation of its risks, ch
 
 - `npm test`: encryption at all piece boundaries, every kind of manipulation, key handling, validators, rules, backup, loss and restore.
 - `npm run test:security`: hostile files (scripts, entity, zip and pixel bombs, noise in 9 formats, disguised programs, junctions), hostile names in every field, malformed requests, address tricks, network attempts against a local listener, and searches of the disk for plain text.
+- `npm run test:protect`: every protection at setup, after unlocking an older vault, from the lock screen and in Settings; cancelled fingerprint, lost Windows key, password due, lost password.
 - `npm run test:folder`: both kinds of storage and moving between them, outside changes, name patterns, every protection choice with its confirmation, every language.
 - `npm run test:release`: the finished exe: fuses in effect, no debugger, changed archive refused, changed files noticed.
 - `test/install-test.js`: real installation, update over an old version, uninstall.

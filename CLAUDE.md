@@ -9,6 +9,8 @@ Internal names stay as they were so data and tests keep working: app ID `com.doc
 ## How it is built
 
 - One storage engine, two modes (`settings.storage`: `vault` | `folder`); `organizer.js` puts every file where it belongs. Protection (`password`, `hello`, `none`) is separate from storage; risky choices need `acceptReadable` / `acceptOpen`, checked in `ipc.js`.
+  Protection choices (`both`, `password`, `hello`, `none`) must be reachable for vaults of older versions too: `prefs.protectAsked` holds the vault that was asked. Every new request also goes into `src/preload/preload.js`.
+- Claude's own shell has a private AppData copy: read the owner's real `prefs.json` and log through their Terminal panel (`mcp__terminal__*`), never by launching BoniDMS from Claude.
 - Every visible text goes through `t`, `tn` or the `L` template (`src/renderer/js/i18n.js`, `src/main/i18n.js`); the English text is the key in `src/locales/*.json`. After changing a text run `npm run i18n` and `npm test`; all six files must be updated.
 - Categories are called "type" in code and database. Default categories, codes and recognition words: `src/config/defaults.json`; dates, amounts, senders: `src/config/extraction.json`.
 - `js/intro.js` + `css/intro.css` (introduction slides) are shared with Photobot and pdfBot: keep the copies the same; only `slides.js` differs.

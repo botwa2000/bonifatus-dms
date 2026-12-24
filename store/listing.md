@@ -54,6 +54,12 @@ document management, paperless, document archive, encrypted documents, scan orga
 
 Leave empty for the first submission (Partner Center asks for that).
 
+1.1.1:
+- Fingerprint, password or no protection: vaults from older versions now get the choice too, right after unlocking
+- Fingerprint and password can be set up together at the first start
+- Change the protection from the lock screen
+- Lost password and recovery key: start with a new vault, the old one is kept
+
 1.1.0:
 - Keep documents in the encrypted vault or as normal files in a folder of yours
 - Categories with short codes, name patterns, copy or move
@@ -69,7 +75,7 @@ BoniDMS is a desktop app built with Electron. It needs full trust to run as a de
 
 Entered on Partner Center → Additional Testing Information. That page asks for no credentials, so no example password is given.
 
-No account, sign-in or internet connection is needed. On first start, skip the introduction, keep "Encrypted vault" and click "Next", keep "Password", choose any new password of at least 12 characters and enter it twice. When the recovery key is shown, tick "I have stored the recovery key in a safe place" and click "Open BoniDMS". Click "Add documents" and choose any PDF, image or Office file; BoniDMS encrypts it, reads its text and shows it in the Inbox. Try the search box at the top. The app makes no network requests. Its encrypted vault is created in %USERPROFILE%\BoniDMS vault, outside the package data, so uninstalling never deletes the user's documents. runFullTrust is needed because BoniDMS is an Electron desktop app that reads documents and watched folders the user chooses on any drive and keeps the vault in a user-chosen folder.
+No account, sign-in or internet connection is needed. On first start, skip the introduction, keep "Encrypted vault" and click "Next", choose "Password only", choose any new password of at least 12 characters and enter it twice. When the recovery key is shown, tick "I have stored the recovery key in a safe place" and click "Open BoniDMS". Click "Add documents" and choose any PDF, image or Office file; BoniDMS encrypts it, reads its text and shows it in the Inbox. Try the search box at the top. The app makes no network requests. Its encrypted vault is created in %USERPROFILE%\BoniDMS vault, outside the package data, so uninstalling never deletes the user's documents. runFullTrust is needed because BoniDMS is an Electron desktop app that reads documents and watched folders the user chooses on any drive and keeps the vault in a user-chosen folder.
 
 ## Other listing fields
 

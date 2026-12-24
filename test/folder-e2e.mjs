@@ -168,7 +168,7 @@ const protection = () => run('protection', async ({ tmp, start }) => {
   await x.page.fill('#pw', PASSWORD);
   await x.page.fill('#pw2', PASSWORD);
   await x.page.click('#gate button[type=submit]');
-  await x.page.waitForSelector('#app:not([hidden])');
+  await x.keep();
   await check('the recovery key opens it and sets a password', async () => (await x.call('vault:state')).protection === 'password');
 });
 
@@ -209,6 +209,15 @@ const languages = () => run('languages', async ({ tmp, start }) => {
   await clean('protection choice');
   await x.shot('29-setup-de');
   await x.create();
+  await call('vault:lock');
+  await page.waitForSelector('#g-protect');
+  await clean('lock screen');
+  await page.click('#g-protect');
+  await x.unlock();
+  await page.waitForSelector('#g-keep');
+  await clean('choice after the password');
+  await x.shot('32-choice-de');
+  await x.keep();
   await check('categories start in German', async () => (await call('names:list', 'type')).some((n) => n.name === de.Invoice));
   fs.writeFileSync(path.join(tmp, 'a.txt'), invoice);
   await call('import:paths', [path.join(tmp, 'a.txt')], { folderId: null, keepFolders: false });

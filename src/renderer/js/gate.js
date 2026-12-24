@@ -1,8 +1,8 @@
 // Everything before the vault is open: first start, unlocking, recovery, restoring a backup.
-import { $, $$, call, dialog, esc, fillIcons, formatTime, on, toast } from './util.js';
+import { $, $$, call, esc, fillIcons, formatTime, on, toast } from './util.js';
 import { icon } from './icons.js';
 import { L, lang, languages, t } from './i18n.js';
-import { chosen, follow, folderForm, modeField, openRisks, protectCards, readFolder, storageCards, wireFolder } from './choices.js';
+import { chosen, follow, folderForm, helloOnlyNote, modeField, openRisks, protectCards, readFolder, storageCards, wireFolder } from './choices.js';
 import { introduce } from './slides.js';
 
 const gate = $('#gate');
@@ -91,21 +91,31 @@ function watchStrength(input) {
 }
 export const passwordParts = { strengthBar, watchStrength };
 
-async function unlock() {
+/** @param why shown above the password, when the fingerprint did not work */
+async function unlock(why = '') {
   const hello = await call('hello:state').catch(() => ({}));
   if (state.protection !== 'password') return withoutPassword(hello);
   const useHello = hello.available && hello.on && !hello.passwordDue;
+  let choose = hello.ask;
   show(L`<h1>Unlock</h1>
+    ${why ? L`<div class="warn">${esc(why)}</div>` : ''}
+    <div class="note" id="g-choose" ${choose ? '' : 'hidden'}>${icon('fingerprint', 18)}<span>Enter your master password once. Then you choose how BoniDMS opens from now on: with your fingerprint, with the password or without protection.</span></div>
     ${useHello ? L`<button class="btn-primary" type="button" id="g-hello">${icon('fingerprint', 18)}Unlock with Windows Hello</button><p class="muted small center">Fingerprint, face or Windows PIN. Or use your master password:</p>` : ''}
     ${hello.on && hello.passwordDue ? L`<p class="muted small">BoniDMS asks for your master password every ${hello.everyDays} days, so that you keep it in mind. Windows Hello works again afterwards.</p>` : ''}
     <form>${pwField('pw', 'Master password', 'current-password')}<p class="err" role="alert"></p><button class="${useHello ? 'btn-outline' : 'btn-primary'}" type="submit">Unlock</button></form>
-    <div class="gate-links"><button class="link-btn" id="g-forgot">Forgot password?</button><button class="link-btn" id="g-restore">Restore a backup</button></div>`);
+    <div class="gate-links"><button class="link-btn" id="g-forgot">Forgot password?</button><button class="link-btn" id="g-protect" ${choose ? 'hidden' : ''}>Change protection</button><button class="link-btn" id="g-restore">Restore a backup</button></div>`);
   form(async () => {
     const pw = $('#pw').value;
     await call('vault:unlock', pw);
-    done();
-    if (hello.offer) offerHello(pw);
+    if (choose) await chooseProtection(pw);
+    else done();
   });
+  $('#g-protect').onclick = (e) => {
+    choose = true;
+    $('#g-choose').hidden = false;
+    e.currentTarget.hidden = true;
+    $('#pw').focus();
+  };
   $('#g-forgot').onclick = () => recover();
   $('#g-restore').onclick = restore;
   if (useHello) askHello();
@@ -124,6 +134,7 @@ function askHello() {
       await call('hello:unlock');
       done();
     } catch (x) {
+      if (x.code === 'hellogone') return void (state.protection === 'password' ? unlock(x.message) : recover(x.message));
       if (x.code !== 'cancelled') err.textContent = x.message;
       b.disabled = false;
     }
@@ -152,12 +163,35 @@ async function withoutPassword(hello) {
   return askHello();
 }
 
+/** After the password: how BoniDMS opens from now on. `pw` is the password just entered. */
+async function chooseProtection(pw) {
+  const hello = await call('hello:state');
+  show(L`<h1>How should BoniDMS open from now on?</h1>
+    <form><div class="choices">${protectCards(hello.available ? 'both' : 'password', hello.available)}</div>
+      <div data-for="hello" class="form">${helloOnlyNote()}</div>
+      <div data-for="none" class="form">${openRisks()}</div>
+      <p class="err" role="alert"></p><button class="btn-primary" type="submit">Continue</button></form>
+    <div class="gate-links"><button class="link-btn" id="g-keep">Keep it as it is</button></div>`);
+  follow(gate, 'protect');
+  form(async () => {
+    const protect = chosen(gate, 'protect');
+    const same = protect === (hello.on ? 'both' : 'password');
+    await (same ? call('protect:keep') : call('protect:set', { protect, password: '', acceptOpen: $('#p-accept').checked }, pw));
+    done();
+    toast(same ? 'You can change this at any time in Settings → Security.' : 'Protection changed.', { long: true });
+  });
+  $('#g-keep').onclick = async () => {
+    await call('protect:keep').catch((e) => toast(e.message));
+    done();
+  };
+}
+
 // ---------- first start: where, how named, how protected ----------
 let w;
 const step = (n) => L`<p class="muted small">Step ${n} of 3</p>`;
 
 function create() {
-  w ||= { storage: 'vault', folderRoot: state.defaultRoot, ...state.defaults, protect: 'password' };
+  w ||= { storage: 'vault', folderRoot: state.defaultRoot, ...state.defaults, protect: null };
   show(L`${step(1)}<h1>Where should your documents be kept?</h1>
     <div class="note">${icon('shield', 18)}<span>Private by design: everything stays on this PC. No account, no cloud, no internet.</span></div>
     <form><div class="choices">${storageCards(w.storage)}</div><p class="muted small">You can change this later in Settings. Your documents then move over.</p><p class="err" role="alert"></p><button class="btn-primary" type="submit">Next</button></form>
@@ -199,10 +233,12 @@ function details() {
 
 async function protection() {
   const hello = await call('hello:state').catch(() => ({}));
+  w.protect ||= hello.available ? 'both' : 'password';
   show(L`${step(3)}<h1>How should BoniDMS be protected?</h1>
     <form><div class="choices">${protectCards(w.protect, hello.available)}</div>
-      <div data-for="password" class="form">${pwField('pw', 'Master password', 'new-password')}${strengthBar}${pwField('pw2', 'Repeat password', 'new-password')}
+      <div data-for="both password" class="form">${pwField('pw', 'Master password', 'new-password')}${strengthBar}${pwField('pw2', 'Repeat password', 'new-password')}
         <p class="muted small">Tip: let BoniDMS suggest a strong password and keep it in your password manager, or use four or five random words you can remember.</p></div>
+      <div data-for="hello" class="form">${helloOnlyNote()}</div>
       <div data-for="none" class="form">${openRisks()}</div>
       <p class="err" role="alert"></p><button class="btn-primary" type="submit">Finish setup</button></form>
     <div class="gate-links"><button class="link-btn" id="g-back">Back</button></div>`, true);
@@ -212,7 +248,7 @@ async function protection() {
     w.protect = chosen(gate, 'protect');
     const o = { ...w, acceptOpen: $('#p-accept').checked };
     delete o.folderRoot; // the main process remembers the folder that was picked
-    if (w.protect === 'password') {
+    if (w.protect === 'password' || w.protect === 'both') {
       if ($('#pw').value !== $('#pw2').value) throw new Error(t('The two passwords are different.'));
       o.password = $('#pw').value;
     }
@@ -236,19 +272,27 @@ function showRecovery(key) {
 
 function recover(why = '') {
   show(L`<h1>${esc(t(why ? 'Recovery key needed' : 'Forgot your password?'))}</h1>
-    ${why ? L`<div class="warn">${esc(t(why))}</div>` : ''}<p class="muted">Enter your recovery key and choose a new master password. You can change the protection again in Settings.</p>
+    ${why ? L`<div class="warn">${esc(t(why))}</div>` : ''}<p class="muted">Enter your recovery key and choose a new master password. Then you choose how BoniDMS opens from now on.</p>
     <form><label class="field"><span>Recovery key</span><input id="rk" autocomplete="off" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" required></label>
       ${pwField('pw', 'New master password', 'new-password')}${strengthBar}${pwField('pw2', 'Repeat password', 'new-password')}
       <p class="err" role="alert"></p><button class="btn-primary" type="submit">Set new password</button></form>
-    <div class="gate-links"><button class="link-btn" id="g-back">Back</button></div>`);
+    <div class="gate-links"><button class="link-btn" id="g-back">Back</button><button class="link-btn" id="g-new">Lost both? Start with a new vault</button></div>`);
   watchStrength($('#pw'));
   form(async () => {
     if ($('#pw').value !== $('#pw2').value) throw new Error(t('The two passwords are different.'));
-    await call('vault:reset', $('#rk').value, $('#pw').value);
-    done();
+    const pw = $('#pw').value;
+    await call('vault:reset', $('#rk').value, pw);
+    await chooseProtection(pw);
     toast('New password set. Your recovery key stays valid.', { long: true });
   });
   $('#g-back').onclick = () => start();
+  $('#g-new').onclick = async () => {
+    const aside = await call('vault:startOver').catch((e) => toast(e.message, { long: true }));
+    if (!aside) return;
+    w = null;
+    await start();
+    toast(t('Your old vault is kept in {dir}', { dir: aside }), { long: true });
+  };
 }
 
 async function restore() {
@@ -278,20 +322,6 @@ on('backup', (p) => {
   const b = $('form [type=submit]', gate);
   if (p && b?.disabled && !gate.hidden) b.textContent = t('Checking {done} of {total}…', p);
 });
-
-// After a password unlock on a PC with Windows Hello: offer it once, with the password just typed.
-async function offerHello(pw) {
-  const ok = await dialog({
-    title: 'Unlock with your fingerprint next time?',
-    body: L`<p>This PC has Windows Hello. BoniDMS can unlock with your fingerprint, face or Windows PIN instead of the master password.</p><p class="muted small">Windows then asks you to confirm with your fingerprint. The key stays on this PC. The master password is still asked every few weeks. You can change this in Settings → Security.</p>`,
-    ok: 'Turn on',
-    cancel: 'Not now',
-    read: async () => (await call('hello:on', pw), true),
-  }).catch(() => false);
-  pw = '';
-  if (ok) toast('Windows Hello is on. Next time, unlock with your fingerprint.', { long: true });
-  else await call('hello:decline').catch(() => {});
-}
 
 function done() {
   gate.innerHTML = '';

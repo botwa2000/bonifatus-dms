@@ -216,3 +216,11 @@ test('a vault that could not be created leaves nothing behind', async (t) => {
   if (ok) return vault.lock();
   assert.ok(!vault.exists());
 });
+test('the window may ask exactly what the main process answers', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '../../src', f), 'utf8');
+  const answers = [...read('main/ipc.js').matchAll(/\bhandle\('([\w:]+)'/g)].map((m) => m[1]);
+  const allowed = [...read('preload/preload.js').matchAll(/'([a-zA-Z]\w*:\w+|stats|report)'/g)].map((m) => m[1]);
+  assert.deepEqual(answers.filter((x) => !allowed.includes(x)), [], 'missing in preload.js');
+  const asked = fs.readdirSync(path.join(__dirname, '../../src/renderer/js')).flatMap((f) => [...read(`renderer/js/${f}`).matchAll(/\bcall\('([\w:]+)'/g)].map((m) => m[1]));
+  assert.deepEqual([...new Set(asked)].filter((x) => !allowed.includes(x) || !answers.includes(x)), [], 'asked, but not answered');
+});

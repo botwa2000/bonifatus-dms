@@ -8,7 +8,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, clipboard } = require('elect
 const cfg = require('./config');
 const sec = require('./security');
 const { Vault, VaultError, passwordProblem } = require('./vault');
-const { findBackups, restore, verifyVault } = require('./backup');
+const { findBackups, restore, setAside, verifyVault } = require('./backup');
 const { checkProgramFiles } = require('./installcheck');
 const { ProcessorError } = require('./processor');
 const hello = require('./hello');
@@ -66,40 +66,62 @@ function registerIpc(ctx) {
     const s = prefs.get('hello');
     if (s) prefs.set('hello', { ...s, passwordAt: Date.now() });
   };
+  let helloLogged = false;
   const helloState = async () => {
     const s = helloSlot();
     const available = await hello.isAvailable();
-    return { available, on: !!s, passwordDue: !!s && passwordDue(s), everyDays: cfg.hello.passwordEveryDays, offer: available && !s && vault.hasPassword && !prefs.get('helloDeclined') };
+    if (!helloLogged && vault.exists()) log(`protection: ${protection()}, windowsHello: available=${available} on=${!!s}`);
+    helloLogged = true;
+    // `ask`: the vault only has a password and nobody chose that, as in versions before the choice existed.
+    return { available, on: !!s, passwordDue: !!s && passwordDue(s), everyDays: cfg.hello.passwordEveryDays, ask: !s && vault.hasPassword && prefs.get('protectAsked') !== vault.headerId() };
+  };
+  /** Makes a new key in Windows and lets `wrap(sign)` lock the vault key with it. The old key stays until keepHello. */
+  const newHello = async (id, wrap) => {
+    if (!(await hello.isAvailable())) throw new VaultError('hello', 'Windows Hello is not set up on this PC. Set up a fingerprint, face or PIN in Windows Settings → Accounts → Sign-in options.');
+    const name = hello.keyName(id);
+    try {
+      await hello.create(name);
+      return { ...(await wrap((challenge) => hello.sign(name, challenge))), name, passwordAt: Date.now() };
+    } catch (e) {
+      await hello.remove(name);
+      throw e;
+    }
+  };
+  /** Saves the new key (or null for none) and only then removes the old one from Windows. */
+  const keepHello = async (slot) => {
+    const old = prefs.get('hello');
+    prefs.set('hello', slot);
+    if (old && old.name !== slot?.name) await hello.remove(old.name);
   };
   handle('hello:state', helloState, { open: true });
   handle('hello:on', async (pw) => {
-    if (!(await hello.isAvailable())) throw new VaultError('hello', 'Windows Hello is not set up on this PC. Set up a fingerprint, face or PIN in Windows Settings → Accounts → Sign-in options.');
     const password = v.password(pw);
     await vault.checkPassword(password);
-    const name = hello.keyName(vault.headerId());
-    await hello.create(name);
-    const slot = await vault.helloSlot(password, (challenge) => hello.sign(name, challenge));
-    prefs.set('hello', { ...slot, name, passwordAt: Date.now() });
+    await keepHello(await newHello(vault.headerId(), (sign) => vault.helloSlot(password, sign)));
     return helloState();
   });
-  // "Not now" after the offer that follows a password unlock: don't ask again (Settings still has the switch).
-  handle('hello:decline', () => (prefs.set('helloDeclined', true), helloState()));
   handle('hello:off', async () => {
     if (!vault.hasPassword) throw new VaultError('hello', 'Windows Hello is the only protection of this vault. Choose another protection first.');
-    const s = prefs.get('hello');
-    prefs.set('hello', null);
-    prefs.set('helloDeclined', true); // turned off on purpose: no offer after the next password unlock
-    if (s) {
-      await hello.remove(s.name);
-      vault.store.log('vault.helloOff');
-    }
+    const was = prefs.get('hello');
+    await keepHello(null);
+    prefs.set('protectAsked', vault.headerId()); // turned off on purpose: don't ask after the next unlock
+    if (was) vault.store.log('vault.helloOff');
     return helloState();
   });
   handle('hello:unlock', async () => {
     const s = helloSlot();
     if (!s) throw new VaultError('hello', 'Windows Hello is not turned on for this vault.');
     if (passwordDue(s)) throw new VaultError('password', t('Please enter your master password. BoniDMS asks for it every {n} days, so that you keep it in mind.', { n: cfg.hello.passwordEveryDays }));
-    await vault.unlockWithHello(s, (challenge) => hello.sign(s.name, challenge));
+    try {
+      await vault.unlockWithHello(s, (challenge) => hello.sign(s.name, challenge));
+    } catch (e) {
+      // Windows was reset or its key deleted: the password opens the vault and the choice comes again.
+      if (e.code === 'hellogone' && vault.hasPassword) {
+        prefs.set('hello', null);
+        prefs.set('protectAsked', null);
+      }
+      throw e;
+    }
   }, { open: true });
 
   // ---------- protection: password, Windows Hello only, or none ----------
@@ -119,42 +141,34 @@ function registerIpc(ctx) {
     return { hello: s, sign: (challenge) => hello.sign(s.name, challenge) };
   };
   /** Prepares a protection. `commit` stores what belongs on this PC once the vault has accepted it. */
-  const protect = (o) => {
-    const mode = v.oneOf(o?.protect, ['password', 'hello', 'none']);
-    let held = null;
-    if (mode === 'password') return { mode, password: v.password(o.password), slots: null, commit: () => prefs.set('account', null) };
-    if (mode === 'none') {
-      if (o.acceptOpen !== true) throw new VaultError('risk', 'Please confirm that you accept the risks.');
-      return {
-        mode, password: null, slots: (id, master) => (held = account.keep(id, master)),
-        commit: async () => {
-          prefs.set('account', held);
-          const s = prefs.get('hello');
-          prefs.set('hello', null);
-          if (s) await hello.remove(s.name).catch(() => {});
-        },
-      };
-    }
+  const protect = (o, current = null) => {
+    const mode = v.oneOf(o?.protect, ['both', 'password', 'hello', 'none']);
+    if (mode === 'none' && o.acceptOpen !== true) throw new VaultError('risk', 'Please confirm that you accept the risks.');
+    const withHello = mode === 'both' || mode === 'hello';
+    // No new password: a vault that has one keeps it.
+    const password = mode === 'both' || mode === 'password' ? v.password(o.password || (vault.exists() && vault.hasPassword ? current : o.password)) : null;
+    const held = { hello: null, account: null };
     return {
-      mode, password: null,
-      slots: async (id, master) => {
-        if (!(await hello.isAvailable())) throw new VaultError('hello', 'Windows Hello is not set up on this PC. Set up a fingerprint, face or PIN in Windows Settings → Accounts → Sign-in options.');
-        const name = hello.keyName(id);
-        await hello.create(name);
-        held = { ...(await Vault.wrapForHello(id, master, (challenge) => hello.sign(name, challenge))), name, passwordAt: Date.now() };
+      password,
+      note: mode === 'both' ? 'password and Windows Hello' : mode,
+      slots: mode === 'password' ? null : async (id, master) => {
+        if (withHello) held.hello = await newHello(id, (sign) => Vault.wrapForHello(id, master, sign));
+        else held.account = account.keep(id, master);
       },
-      commit: () => {
-        prefs.set('hello', held);
-        prefs.set('account', null);
+      commit: async () => {
+        prefs.set('account', held.account);
+        await keepHello(held.hello);
+        prefs.set('protectAsked', vault.headerId());
       },
     };
   };
   handle('protect:set', async (o, current) => {
-    const p = protect(o);
-    await vault.setProtection(proof(current), p.password, { slots: p.slots, note: p.mode });
+    const p = protect(o, current);
+    await vault.setProtection(proof(current), p.password, { slots: p.slots, note: p.note });
     await p.commit();
     return protection();
   });
+  handle('protect:keep', () => prefs.set('protectAsked', vault.headerId()));
   handle('vault:autoUnlock', async () => {
     const a = accountSlot();
     if (!a) throw new VaultError('account', 'Use your recovery key.');
@@ -297,7 +311,22 @@ function registerIpc(ctx) {
   handle('vault:reset', async (key, pw) => {
     await vault.resetPassword(v.str(key, 100), v.password(pw));
     prefs.set('account', null);
+    prefs.set('protectAsked', null);
     passwordUsed();
+  }, { open: true });
+  // Password and recovery key lost: a new vault, while the old one is only moved aside.
+  handle('vault:startOver', async () => {
+    if (vault.unlocked) throw new VaultError('unlocked', 'Lock BoniDMS first.');
+    if (!vault.exists()) return null;
+    if (!(await confirm('Start with a new, empty vault?', 'Nothing is deleted: the old vault is kept in a separate folder next to the new one. Its documents open only with its password or recovery key.', 'Start with a new vault'))) return null;
+    try {
+      const aside = await setAside(vault.dir, 'old');
+      log('new vault wanted; the old one was moved aside');
+      return aside;
+    } catch (e) {
+      log(`vault:startOver: ${e.message}`);
+      throw new VaultError('busy', 'The folder of the vault is in use by another program. Close that program and try again.');
+    }
   }, { open: true });
   handle('vault:lock', () => protection() !== 'none' && vault.lock('manual'));
   handle('vault:changePassword', (a, b) => vault.changePassword(v.password(a), v.password(b)));

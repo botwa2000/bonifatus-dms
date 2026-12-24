@@ -91,6 +91,7 @@ npm start              # run the app
 npm test               # unit tests
 npm run test:e2e       # the whole app, like a user
 npm run test:security  # attacks on the running app
+npm run test:protect   # every way to protect and open BoniDMS, also vaults of older versions
 npm run test:folder    # normal folder, protection choices, every language
 npm run i18n           # texts that are missing in a language
 npm run dist           # build dist/BoniDMS-Setup-x.y.z.exe

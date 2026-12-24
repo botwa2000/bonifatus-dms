@@ -15,7 +15,8 @@ const VALID = {
   introHidden: (x) => typeof x === 'boolean',
   // No protection chosen: the vault key, encrypted by Windows for this Windows account.
   account: (x) => /^[0-9a-f]{32}$/.test(x?.id) && typeof x.key === 'string' && /^[A-Za-z0-9+/=]{40,2000}$/.test(x.key),
-  helloDeclined: (x) => typeof x === 'boolean',
+  // The vault whose owner has chosen its protection (older versions never asked).
+  protectAsked: (x) => /^[0-9a-f]{32}$/.test(x),
   // Windows Hello: the vault key wrapped by a key only this PC's TPM can produce, after fingerprint, face or PIN.
   hello: (x) => /^[0-9a-f]{32}$/.test(x?.id) && typeof x.name === 'string' && x.name.length <= 100 && [x.challenge, x.key].every((s) => typeof s === 'string' && /^[A-Za-z0-9+/=]{20,200}$/.test(s)) && Number.isFinite(x.passwordAt),
 };

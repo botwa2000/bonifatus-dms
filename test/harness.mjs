@@ -87,7 +87,7 @@ export async function launch(dir, { exe = null, env = {} } = {}) {
   const create = async ({ protect = 'password', ...where } = {}) => {
     if (!(await page.$('input[name=protect]'))) await setup(where);
     await page.check(`input[name=protect][value=${protect}]`);
-    if (protect === 'password') {
+    if (protect === 'password' || protect === 'both') {
       await page.fill('#pw', PASSWORD);
       await page.fill('#pw2', PASSWORD);
     } else if (protect === 'none') await page.check('#p-accept');
@@ -105,12 +105,17 @@ export async function launch(dir, { exe = null, env = {} } = {}) {
     await page.fill('#pw', pw);
     await submit();
   };
+  /** Answers the choice of protection after a password with "keep it as it is". */
+  const keep = async () => {
+    await page.click('#g-keep');
+    await page.waitForSelector('#app:not([hidden])');
+  };
   /** The next open/save dialog answers with these paths. */
   const choose = (...paths) => app.evaluate(({ dialog }, p) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: p });
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: p[0] });
   }, paths);
-  return { app, page, raw, call, idle, create, setup, skipIntro, unlock, choose, errors };
+  return { app, page, raw, call, idle, create, setup, skipIntro, unlock, keep, choose, errors };
 }
 export function finish() {
   console.log(`\n${results.pass} passed, ${results.fail} failed`);
