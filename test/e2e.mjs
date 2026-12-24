@@ -97,7 +97,9 @@ try {
     return [...document.querySelector('#list-cols').children].every((h, i) => i < 2 || Math.abs(h.getBoundingClientRect().left - cells[i].getBoundingClientRect().left) < 2 && Math.abs(h.getBoundingClientRect().right - cells[i].getBoundingClientRect().right) < 2);
   }));
   const sorted = async (by, want) => {
-    await page.click(`#list-cols [data-sort=${by}]`);
+    // A narrow window has no category column (the build server's screen is small): the sort list does it there.
+    if (await page.isVisible(`#list-cols [data-sort=${by}]`)) await page.click(`#list-cols [data-sort=${by}]`);
+    else await page.selectOption('#sort', by);
     return until(async () => (await page.inputValue('#sort')) === by && (await want()));
   };
   const cell = (n) => page.evaluate((i) => [...document.querySelectorAll('.lrow')].sort((a, b) => a.dataset.i - b.dataset.i).map((r) => r.children[i].innerText.trim()), n);
