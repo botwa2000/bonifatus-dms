@@ -17,7 +17,7 @@ const LISTS = {
   due: { title: 'Due dates', filter: { is: ['due'] }, sort: 'due', empty: ['Nothing due', 'Documents with an open due date appear here.'] },
   trash: { title: 'Trash', filter: { trash: true }, empty: ['The trash is empty', ''] },
 };
-const SORTS = { added: 'Added last', date: 'Newest date', oldest: 'Oldest date', title: 'Title', correspondent: 'Correspondent', amount: 'Amount', due: 'Due date' };
+const SORTS = { added: 'Added last', date: 'Newest date', oldest: 'Oldest date', title: 'Title', correspondent: 'Correspondent', type: 'Category', amount: 'Amount', due: 'Due date' };
 
 const app = {
   config: null,
@@ -46,6 +46,10 @@ app.refreshNames = async () => {
 /** Documents are kept as normal files: then categories take the place of BoniDMS's own folders. */
 app.inFolder = () => app.config?.storage === 'folder';
 app.folderName = (id) => app.folders.find((f) => f.id === id)?.name || '?';
+app.folderPath = (id) => {
+  const f = app.folders.find((x) => x.id === id);
+  return f ? [app.folderPath(f.parentId), f.name].filter(Boolean).join(' › ') : '';
+};
 const children = (id) => app.folders.filter((f) => (f.parentId || null) === id);
 app.folderOptions = (selected, id = null, depth = 0) => children(id).map((f) => `<option value="${f.id}" ${f.id === selected ? 'selected' : ''}>${'&nbsp;&nbsp;&nbsp;'.repeat(depth)}${esc(f.name)}</option>${app.folderOptions(selected, f.id, depth + 1)}`).join('');
 
@@ -131,6 +135,7 @@ async function loadList(keep) {
   $('#list-tools').innerHTML = L`${filterCount() || app.searchText ? L`<button class="btn-ghost btn-sm" id="save-search">${icon('save', 14)}Save search</button>` : ''}
     ${app.route === 'trash' && r.rows.length ? '<button class="btn-outline btn-sm" id="empty-trash">Empty trash</button>' : ''}
     <label class="sr-only" for="sort">Sort by</label><select id="sort">${Object.entries(SORTS).map(([k, l]) => `<option value="${k}" ${k === f.sort ? 'selected' : ''}>${esc(t(l))}</option>`).join('')}</select>`;
+  list.showHead(f.sort);
   list.setRows(r.rows, { text: app.searchText, keepScroll: keep });
   const empty = $('#empty');
   empty.hidden = r.rows.length > 0;
@@ -542,6 +547,13 @@ function wire() {
     list.setLayout(l);
     call('settings:set', { layout: l });
   });
+  // A click on a column title sorts by it, like the list of sort orders does.
+  $('#list-cols').addEventListener('click', (e) => {
+    const by = e.target.closest('[data-sort]')?.dataset.sort;
+    if (!by) return;
+    $('#sort').value = by;
+    $('#sort').dispatchEvent(new Event('change', { bubbles: true }));
+  });
   $('#list-tools').addEventListener('change', (e) => {
     if (e.target.id !== 'sort') return;
     app.filter.sort = e.target.value;
@@ -641,6 +653,7 @@ async function opened() {
   list = new DocList({
     onOpen: (i) => app.openDoc(list.rows[i].id, list.rows.map((r) => r.id)),
     onSelect: drawSelbar,
+    folder: (r) => (app.inFolder() ? '' : app.folderPath(r.folderId)),
     onMenu: (at) => {
       const ids = [...list.sel];
       const item = (a, label, ic, extra = {}) => ({ label, icon: ic, run: () => selActions[a](ids), ...extra });

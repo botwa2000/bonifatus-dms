@@ -13,6 +13,7 @@ const STEPS = [
   ['Check the Inbox', 'BoniDMS reads each new document, even scans, and fills in sender, date, category, amount and due date. Look them over in the <b>Inbox</b>, correct what is wrong and click <b>File it</b>. BoniDMS learns from your corrections.'],
   ['Find anything', 'Type in the search box at the top (<kbd>Ctrl</kbd>+<kbd>K</kbd>). Words are found inside the documents too, and marked on the page. Save searches you use often.'],
   ['Keep order', 'Use categories, correspondents and tags, or let <b>Rules</b> do it: “when the text contains … then file it here”. Star important papers as favorites.'],
+  ['One folder for each car, flat or job', 'In the encrypted vault folders can contain folders: <b>Cars</b> with one for each car, <b>Homes</b> with one for each flat. Click <b>Add documents → A whole folder…</b> and choose your main folder: its subfolders are created too. By hand: right-click a folder, then <b>New subfolder…</b>. A main folder shows everything below it.'],
   ['Decide where files go', 'Under <b>Settings → Where documents are kept</b> choose the encrypted vault or a normal folder. In a normal folder every category has its own subfolder and files can be named by a pattern. Edit names, codes and recognition words under <b>Categories</b>.'],
   ['Never miss a date', '<b>Due dates</b> lists bills and deadlines. <b>Amounts</b> adds up what you paid per year, sender or category.'],
   ['Make a backup', 'Choose a backup folder on another drive under <b>Settings → Backup</b>. Backups are encrypted and made automatically.'],

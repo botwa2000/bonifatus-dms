@@ -1,7 +1,7 @@
 {
   "name": "bonidms",
   "productName": "BoniDMS",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "BoniDMS — a private, encrypted document archive for Windows",
   "author": "BoniDMS",
   "private": true,

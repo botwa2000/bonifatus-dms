@@ -64,7 +64,7 @@
     "theme": "system",
     "autoLockMinutes": 10,
     "lockOnScreenLock": true,
-    "hideFromCapture": true,
+    "hideFromCapture": false,
     "ocr": true,
     "ocrLangs": ["deu", "eng"],
     "dayFirst": true,

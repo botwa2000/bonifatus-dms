@@ -26,7 +26,7 @@ const run = async (name, fn) => {
   for (const x of open) await x.app.close().catch(() => {});
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 };
-const files = (root) => (fs.existsSync(root) ? fs.readdirSync(root, { recursive: true }).filter((f) => fs.statSync(path.join(root, f)).isFile()).map((f) => f.replaceAll('\\', '/')).sort() : []);
+const files = (root) => (fs.existsSync(root) ? fs.readdirSync(root, { recursive: true }).filter((f) => fs.statSync(path.join(root, f), { throwIfNoEntry: false })?.isFile()).map((f) => f.replaceAll('\\', '/')).sort() : []);
 const invoice = 'Stadtwerke Musterstadt GmbH\nRechnung\nRechnungsnummer: RE-77\nRechnungsdatum: 14.03.2026\nGesamtbetrag: 124,95 EUR\n';
 
 const folderMode = () => run('folder', async ({ tmp, start }) => {
@@ -172,6 +172,40 @@ const protection = () => run('protection', async ({ tmp, start }) => {
   await check('the recovery key opens it and sets a password', async () => (await x.call('vault:state')).protection === 'password');
 });
 
+/** A main folder with one subfolder for each car, flat or employer: imported as it is and usable at every level. */
+const nested = () => run('nested', async ({ tmp, start }) => {
+  const papers = { Cars: { 'BMW 320': ['insurance', 'repair'], 'VW Golf': ['purchase'] }, Immo: { 'Flat Berlin': ['rent'], 'Flat Munich': ['heating', 'tax'] }, Jobs: { Siemens: ['contract'], Bosch: ['payslip'] } };
+  for (const [main, subs] of Object.entries(papers)) for (const [sub, names] of Object.entries(subs)) {
+    fs.mkdirSync(path.join(tmp, 'src', main, sub), { recursive: true });
+    for (const n of names) fs.writeFileSync(path.join(tmp, 'src', main, sub, `${n}.txt`), `${main} ${sub} ${n} paper`);
+  }
+  const x = await start();
+  const { page, call } = x;
+  await x.create();
+  await call('import:paths', Object.keys(papers).map((m) => path.join(tmp, 'src', m)), { folderId: null, keepFolders: true });
+  await x.idle();
+  const folders = await call('folders:list');
+  const id = (name, parent = null) => folders.find((f) => f.name === name && (f.parentId || null) === parent)?.id;
+  await check('subfolders are kept below their main folder', Object.entries(papers).every(([m, subs]) => id(m) && Object.keys(subs).every((s) => id(s, id(m)))), folders);
+  const count = async (f) => (await call('docs:list', f)).rows.length;
+  await check('main folder shows all, subfolder only its own', async () => (await count({ folderId: id('Cars') })) === 3 && (await count({ folderId: id('BMW 320', id('Cars')) })) === 2 && (await count({ folderId: id('Immo') })) === 3);
+  await check('search inside a main folder and by folder name', async () => (await count({ folderId: id('Immo'), text: 'heating' })) === 1 && (await count({ text: 'folder:cars' })) === 3);
+  await page.click(`#nav-folders [data-folder="${id('Cars')}"]`);
+  await page.waitForSelector('.lrow');
+  await check('each document names its folder', () => until(async () => (await page.$$eval('.lrow [data-sub]', (l) => l.map((s) => s.textContent).sort().join())) === 'Cars › BMW 320,Cars › BMW 320,Cars › VW Golf'));
+  await page.setViewportSize({ width: 1100, height: 520 });
+  await page.waitForTimeout(300);
+  await check('narrow window: titles still match the columns', () => page.evaluate(() => {
+    const seen = (el) => [...el.children].filter((c) => c.offsetParent).map((c) => Math.round(c.getBoundingClientRect().left));
+    return seen(document.querySelector('#list-cols')).join() === seen(document.querySelector('.lrow')).join();
+  }));
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await x.shot('33-nested');
+  // New papers dropped while a folder is open go there; more subfolders can be added by hand.
+  const flat = await call('folders:add', 'Flat Hamburg', id('Immo'));
+  await check('a further subfolder', async () => (await call('folders:list')).some((f) => f.name === 'Flat Hamburg' && f.parentId === id('Immo')), flat);
+});
+
 /** Texts on screen that are still English although the language has a translation. */
 const untranslated = (page, dict) => page.evaluate((d) => {
   const own = '.intro-lang, #g-lang, #ui-lang, .mono, .rows, .vlist, #nav-folders, code';
@@ -258,5 +292,5 @@ const languages = () => run('languages', async ({ tmp, start }) => {
   await check('the language changes without unlocking again', async () => (await page.textContent('.sidebar [data-route=inbox] .grow')) === read('fr').Inbox);
 });
 
-await Promise.all([folderMode(), protection(), ...(fs.readdirSync(locales).length ? [languages()] : [])]);
+await Promise.all([folderMode(), protection(), nested(), ...(fs.readdirSync(locales).length ? [languages()] : [])]);
 finish();

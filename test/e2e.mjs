@@ -82,6 +82,31 @@ try {
   await page.click('[data-route=all]');
   await page.waitForSelector('.lrow');
   await check('list shows all documents', async () => (await page.locator('.lrow').count()) === rows.length, rows.length);
+  await check('screenshots are possible unless switched off in Settings', async () => {
+    const hidden = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.isVisible()).isContentProtected());
+    const before = await hidden();
+    await call('settings:set', { hideFromCapture: true });
+    const on = await hidden();
+    await call('settings:set', { hideFromCapture: false });
+    return !before && on && !(await hidden());
+  });
+  const heads = () => page.$$eval('#list-cols > *', (l) => l.map((h) => h.innerText.trim()).filter(Boolean).join());
+  await check('every column has a title', async () => (await heads()) === 'Title,Correspondent,Category,Date,Amount,Status', await heads());
+  await check('titles stand above their columns', () => page.evaluate(() => {
+    const cells = [...document.querySelector('.lrow').children];
+    return [...document.querySelector('#list-cols').children].every((h, i) => i < 2 || Math.abs(h.getBoundingClientRect().left - cells[i].getBoundingClientRect().left) < 2 && Math.abs(h.getBoundingClientRect().right - cells[i].getBoundingClientRect().right) < 2);
+  }));
+  const sorted = async (by, want) => {
+    await page.click(`#list-cols [data-sort=${by}]`);
+    return until(async () => (await page.inputValue('#sort')) === by && (await want()));
+  };
+  const cell = (n) => page.evaluate((i) => [...document.querySelectorAll('.lrow')].sort((a, b) => a.dataset.i - b.dataset.i).map((r) => r.children[i].innerText.trim()), n);
+  const filled = (l) => l.filter(Boolean);
+  await check('a click on a title sorts: category, then date both ways', async () => (await sorted('type', async () => {
+    const l = filled(await cell(4));
+    return l.length > 2 && l.join() === [...l].sort().join();
+  })) && (await sorted('date', async () => true)) && (await sorted('oldest', async () => true)) && (await sorted('title', async () => true)) && (await sorted('amount', async () => !!(await cell(6))[0])));
+  await page.selectOption('#sort', 'added');
   await shot('05-list');
   await page.fill('#search-input', 'Musterstadt');
   await check('search as you type with snippets', () => until(async () => (await page.locator('.lrow mark').count()) > 0));

@@ -84,6 +84,7 @@ const SORTS = {
   oldest: 'd.doc_date IS NULL, d.doc_date, d.id',
   title: 'd.title COLLATE NOCASE, d.id',
   correspondent: 'c.name IS NULL, c.name COLLATE NOCASE, d.doc_date DESC',
+  type: 't.name IS NULL, t.name COLLATE NOCASE, d.doc_date DESC, d.id DESC',
   amount: 'd.amount IS NULL, d.amount DESC, d.id DESC',
   due: 'd.due_date IS NULL, d.due_date, d.id',
 };

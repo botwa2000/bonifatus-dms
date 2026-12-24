@@ -7,12 +7,20 @@ import { L, t, tn } from './i18n.js';
 const ROW = 68;
 const CARD = { small: { w: 150, h: 238 }, medium: { w: 230, h: 356 } };
 const GAP = 14;
+/** Column titles, in the order of the cells in #row: title, explanation, sort order, its opposite, class. */
+const HEAD = [
+  ['Title', '', 'title'], ['Correspondent', 'Who sent the document or whom it concerns', 'correspondent'], ['Category', '', 'type', '', 'opt'],
+  ['Date', 'The date on the document, not when it was added', 'date', 'oldest'], ['Amount', 'The total that BoniDMS found in the document', 'amount', '', 'r'],
+  ['Status', 'Bell: open due date. Shield: protected from deletion. Star: favorite.', '', '', 'r'],
+];
 
 export class DocList {
-  constructor({ onOpen, onSelect, onMenu }) {
-    Object.assign(this, { onOpen, onSelect, onMenu });
+  /** @param folder names the folder of a document, or '' */
+  constructor({ onOpen, onSelect, onMenu, folder }) {
+    Object.assign(this, { onOpen, onSelect, onMenu, folder });
     this.scroller = $('#scroller');
     this.el = $('#vlist');
+    this.head = $('#list-cols');
     this.rows = [];
     this.sel = new Set();
     this.anchor = -1;
@@ -84,6 +92,15 @@ export class DocList {
     this.relayout();
     return undefined;
   }
+  /** @param sort the current sort order, marked in the column titles */
+  showHead(sort) {
+    this.head.innerHTML = `<span></span><span></span>${HEAD.map(([label, hint, by, back, cls]) => {
+      const on = by && [by, back].includes(sort);
+      const up = ['title', 'correspondent', 'type', 'oldest'].includes(sort);
+      const text = L`<span>${esc(t(label))}</span>${on ? L`<span class="dir${up ? ' up' : ''}">${icon('chevron', 12)}</span>` : ''}`;
+      return by ? L`<button class="${cls || ''}" data-sort="${sort === by && back ? back : by}" aria-pressed="${!!on}" title="${esc(t(hint || 'Sort by this column'))}">${text}</button>` : L`<span class="${cls || ''}" title="${esc(t(hint))}">${text}</span>`;
+    }).join('')}`;
+  }
   setLayout(l) {
     this.layout = l;
     this.relayout();
@@ -103,6 +120,7 @@ export class DocList {
   relayout() {
     for (const el of this.drawn.values()) el.remove();
     this.drawn.clear();
+    this.head.hidden = this.layout !== 'list' || !this.rows.length;
     const width = this.el.clientWidth;
     if (this.layout === 'list') {
       this.cols = 1;
@@ -160,16 +178,16 @@ export class DocList {
     const s = this.snips.get(r.id);
     if (s?.includes('\x01')) return esc(s.replace(/\s+/g, ' ')).replaceAll('\x01', '<mark>').replaceAll('\x02', '</mark>');
     if (r.state === 'pending') return esc(t('Reading text…'));
-    return r.tags.length ? r.tags.map((t) => L`<span class="minitag">${esc(t)}</span>`).join('') : esc([r.type, r.pages > 1 ? tn(r.pages, 'page') : ''].filter(Boolean).join(' · '));
+    return r.tags.length ? r.tags.map((t) => L`<span class="minitag">${esc(t)}</span>`).join('') : esc([this.folder(r) || r.type, r.pages > 1 ? tn(r.pages, 'page') : ''].filter(Boolean).join(' · '));
   }
   #row(i) {
     const r = this.rows[i];
     const due = r.dueDate && !r.dueDone ? L`<span class="due${isLate(r) ? ' late' : ''}" title="Due ${esc(formatDay(r.dueDate))}">${icon('bell', 16)}</span>` : '';
     const el = this.#make('lrow', i, L`${this.#tick(r)}<div class="lt">${this.#pic(r)}</div>
-      <div class="name"><b class="${r.inbox && !r.deletedAt ? 'new' : ''}">${esc(r.title)}</b><span data-sub>${this.#subHtml(r)}</span></div>
+      <div class="name">${r.inbox && !r.deletedAt ? L`<b class="new" title="In inbox">${esc(r.title)}</b>` : `<b>${esc(r.title)}</b>`}<span data-sub>${this.#subHtml(r)}</span></div>
       <div class="c">${esc(r.correspondent)}</div><div class="c opt">${esc(r.type)}</div><div class="c">${esc(formatDay(r.docDate))}</div>
       <div class="c r">${esc(money(r.amount, r.currency))}</div>
-      <div class="flags">${due}${r.protectedUntil ? L`<span title="Protected until ${esc(formatDay(r.protectedUntil))}">${icon('shield', 16)}</span>` : ''}${r.fav ? L`<span class="on">${icon('star', 16)}</span>` : ''}</div>`);
+      <div class="flags">${due}${r.protectedUntil ? L`<span title="Protected until ${esc(formatDay(r.protectedUntil))}">${icon('shield', 16)}</span>` : ''}${r.fav ? L`<span class="on" title="Favorite">${icon('star', 16)}</span>` : ''}</div>`);
     el.style.top = `${i * ROW}px`;
     if (i === 0) el.dataset.first = '';
     if (i === this.rows.length - 1) el.dataset.last = '';
@@ -204,7 +222,8 @@ export class DocList {
       this.cursor = Math.max(0, Math.min(this.rows.length - 1, this.cursor + step));
       const y = this.el.offsetTop + Math.floor(this.cursor / this.cols) * this.rowH;
       const { scrollTop, clientHeight } = this.scroller;
-      if (y < scrollTop) this.scroller.scrollTop = y;
+      const top = this.head.offsetHeight; // the column titles stay on top of the rows
+      if (y - top < scrollTop) this.scroller.scrollTop = y - top;
       else if (y + this.rowH > scrollTop + clientHeight) this.scroller.scrollTop = y + this.rowH - clientHeight;
       this.draw();
       for (const [i, el] of this.drawn) el.tabIndex = i === this.cursor ? 0 : -1;

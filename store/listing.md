@@ -54,6 +54,12 @@ document management, paperless, document archive, encrypted documents, scan orga
 
 Leave empty for the first submission (Partner Center asks for that).
 
+1.1.2:
+- Column titles in the document list; click one to sort
+- Each document shows its folder
+- Screenshots of BoniDMS are possible; you can still switch them off in Settings
+- Older vaults get the choice between fingerprint, password and no protection
+
 1.1.1:
 - Fingerprint, password or no protection: vaults from older versions now get the choice too, right after unlocking
 - Fingerprint and password can be set up together at the first start

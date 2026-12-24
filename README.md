@@ -57,7 +57,7 @@ Get **BoniDMS** from the [Microsoft Store](https://apps.microsoft.com/detail/9MX
 
 **Safety**
 - In the vault everything is encrypted: documents, text, previews, names, settings and backups. With a normal folder the documents are readable files; the index, older versions, trash and backups stay encrypted.
-- Locks when you are away, when Windows locks and when the PC sleeps. Hidden from screenshots and Windows Recall.
+- Locks when you are away, when Windows locks and when the PC sleeps. Can be hidden from screenshots and Windows Recall (Settings, off by default).
 - Encrypted, incremental backups with several restore points, tested restore, and a check of the whole vault.
 - Trash for 30 days, deletion protection until a date you choose, and an activity log that shows if it was tampered with.
 
