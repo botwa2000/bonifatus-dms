@@ -13,6 +13,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      submit_to_store:
+        description: Submit this version to the Microsoft Store (starts certification)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -157,17 +162,22 @@ jobs:
             --title "BoniDMS $TAG" \
             --notes "Download **BoniDMS-Setup** and run it to install BoniDMS on Windows. Verify with SHA256SUMS.txt or \`gh attestation verify <file> --repo $REPO\`."
 
-  # Sends the Store package to Partner Center and starts certification, on every v* tag.
+  # Sends the Store package to Partner Center and starts certification, on every v* tag
+  # or when started by hand with submit_to_store (then no GitHub release is made).
   # Needs the repository variable MSSTORE_APP_ID (the app's Store ID, e.g. 9N…) and the secrets
   # PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID, PARTNER_CENTER_CLIENT_SECRET and
   # PARTNER_CENTER_SELLER_ID (see CLAUDE.md). Off until MSSTORE_APP_ID is set. The first submission
   # (age rating, listing, pricing) has to be completed once in Partner Center by hand.
   store:
-    if: startsWith(github.ref, 'refs/tags/v') && vars.MSSTORE_APP_ID != ''
+    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.submit_to_store && github.ref == 'refs/heads/main')) && vars.MSSTORE_APP_ID != ''
     needs: windows
     runs-on: windows-latest
     environment: microsoft-store
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: BoniDMS-Store
@@ -189,4 +199,6 @@ jobs:
           msstore settings --enableTelemetry false
           pkg=$(ls store/*.msix | head -1)
           echo "Submitting $pkg to app $APP_ID"
-          msstore publish "$pkg" --appId "$APP_ID" --replacePackages
+          msstore publish "$pkg" --appId "$APP_ID" --replacePackages --noCommit
+          # Texts from store/listing.md, a check, then certification.
+          node scripts/store-listing.js
