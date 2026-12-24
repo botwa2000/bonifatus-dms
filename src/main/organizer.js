@@ -263,4 +263,4 @@ class Organizer extends EventEmitter {
   }
 }
 
-module.exports = { Organizer, patiently };
+module.exports = { Organizer };
