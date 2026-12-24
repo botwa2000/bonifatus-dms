@@ -15,7 +15,7 @@ const expandDate = (s, end) => {
 };
 
 function parse(input) {
-  const out = { match: null, exclude: null, names: {}, tags: [], ref: null, after: null, before: null, amount: [], is: [] };
+  const out = { match: null, exclude: null, names: {}, types: [], tags: [], ref: null, after: null, before: null, amount: [], is: [] };
   const plus = [];
   const minus = [];
   const re = /(-)?(?:([a-z]{2,14}):)?(?:"([^"]*)"|(\S+))/gi;
@@ -29,6 +29,7 @@ function parse(input) {
     if (m[2] && !key) word = `${m[2]} ${word}`;
     if (!word) continue;
     if (key === 'tag') out.tags.push(word);
+    else if (key === 'type') out.types.push(word);
     else if (key === 'ref') out.ref = word;
     else if (key === 'after') out.after = expandDate(word, false) || out.after;
     else if (key === 'before') out.before = expandDate(word, true) || out.before;

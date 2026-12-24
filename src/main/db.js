@@ -66,6 +66,11 @@ const SCHEMA = [
   ALTER TABLE versions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
   CREATE INDEX versions_path ON versions (path) WHERE path IS NOT NULL;
   `,
+  // 3: further categories. docs.type_id stays the main one: it decides the file's folder, name and sums. Never holds the main one too.
+  `
+  CREATE TABLE doc_types (doc_id INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, type_id INTEGER NOT NULL REFERENCES types(id) ON DELETE CASCADE, PRIMARY KEY (doc_id, type_id)) WITHOUT ROWID;
+  CREATE INDEX doc_types_type ON doc_types (type_id);
+  `,
 ];
 
 const now = () => new Date().toISOString();
@@ -93,10 +98,11 @@ const COLS = { title: 'title', folderId: 'folder_id', docDate: 'doc_date', dueDa
 const ROW = `d.id, d.title, d.type_id AS typeId, t.name AS type, d.correspondent_id AS correspondentId, c.name AS correspondent,
   d.folder_id AS folderId, d.doc_date AS docDate, d.due_date AS dueDate, d.due_done AS dueDone, d.amount, d.currency, d.inbox, d.fav,
   d.protected_until AS protectedUntil, d.added_at AS addedAt, d.modified_at AS modifiedAt, d.deleted_at AS deletedAt, d.version, v.ext, v.size, v.pages, v.state,
-  (SELECT group_concat(g.name, char(31)) FROM doc_tags x JOIN tags g ON g.id = x.tag_id WHERE x.doc_id = d.id) AS tags`;
+  (SELECT group_concat(g.name, char(31)) FROM doc_tags x JOIN tags g ON g.id = x.tag_id WHERE x.doc_id = d.id) AS tags,
+  (SELECT group_concat(name, char(31)) FROM (SELECT g.name FROM doc_types x JOIN types g ON g.id = x.type_id WHERE x.doc_id = d.id ORDER BY g.name COLLATE NOCASE)) AS moreTypes`;
 const FROM = `FROM docs d JOIN versions v ON v.doc_id = d.id AND v.n = d.version LEFT JOIN types t ON t.id = d.type_id LEFT JOIN correspondents c ON c.id = d.correspondent_id`;
 
-const toRow = (r) => ({ ...r, tags: r.tags ? r.tags.split('\x1f') : [], fav: !!r.fav, inbox: !!r.inbox, dueDone: !!r.dueDone });
+const toRow = (r) => ({ ...r, tags: r.tags ? r.tags.split('\x1f') : [], moreTypes: r.moreTypes ? r.moreTypes.split('\x1f') : [], fav: !!r.fav, inbox: !!r.inbox, dueDone: !!r.dueDone });
 
 class Store {
   constructor(db, auditKey) {
@@ -214,13 +220,23 @@ class Store {
   names(kind) {
     if (kind === 'tag') return this.q('SELECT g.id, g.name, count(d.id) AS count FROM tags g LEFT JOIN doc_tags x ON x.tag_id = g.id LEFT JOIN docs d ON d.id = x.doc_id AND d.deleted_at IS NULL GROUP BY g.id ORDER BY g.name COLLATE NOCASE').all();
     if (kind === 'field') return this.q('SELECT f.id, f.name, count(x.doc_id) AS count FROM fields f LEFT JOIN doc_fields x ON x.field_id = f.id GROUP BY f.id ORDER BY f.name COLLATE NOCASE').all();
-    const words = kind === 'type' ? ', n.words, n.code' : '';
-    return this.q(`SELECT n.id, n.name${words}, count(d.id) AS count, max(d.doc_date) AS last FROM ${NAMED[kind]} n LEFT JOIN docs d ON d.${kind}_id = n.id AND d.deleted_at IS NULL GROUP BY n.id ORDER BY n.name COLLATE NOCASE`).all()
-      .map((r) => (r.words === undefined ? r : { ...r, words: JSON.parse(r.words) }));
+    if (kind === 'type') {
+      return this.q(`SELECT n.id, n.name, n.words, n.code, count(d.id) AS count, max(d.doc_date) AS last FROM types n
+        LEFT JOIN (SELECT id AS doc_id, type_id FROM docs WHERE type_id IS NOT NULL UNION ALL SELECT doc_id, type_id FROM doc_types) x ON x.type_id = n.id
+        LEFT JOIN docs d ON d.id = x.doc_id AND d.deleted_at IS NULL GROUP BY n.id ORDER BY n.name COLLATE NOCASE`).all().map((r) => ({ ...r, words: JSON.parse(r.words) }));
+    }
+    return this.q(`SELECT n.id, n.name, count(d.id) AS count, max(d.doc_date) AS last FROM ${NAMED[kind]} n LEFT JOIN docs d ON d.${kind}_id = n.id AND d.deleted_at IS NULL GROUP BY n.id ORDER BY n.name COLLATE NOCASE`).all();
   }
   docsWith(kind, id) {
     const sql = kind === 'tag' ? 'SELECT doc_id AS id FROM doc_tags WHERE tag_id = ?' : kind === 'field' ? 'SELECT doc_id AS id FROM doc_fields WHERE field_id = ?' : `SELECT id FROM docs WHERE ${kind}_id = ?`;
-    return this.q(sql).all(id).map((r) => r.id);
+    const ids = this.q(sql).all(id).map((r) => r.id);
+    return kind === 'type' ? ids.concat(this.q('SELECT doc_id AS id FROM doc_types WHERE type_id = ?').all(id).map((r) => r.id)) : ids;
+  }
+  /** Further categories exist only next to a main one: without it, the first of them takes its place. */
+  #mainType(docId) {
+    const next = this.q('SELECT x.type_id AS id FROM doc_types x JOIN types t ON t.id = x.type_id JOIN docs d ON d.id = x.doc_id WHERE x.doc_id = ? AND d.type_id IS NULL ORDER BY t.name COLLATE NOCASE LIMIT 1').get(docId);
+    if (next) this.q('UPDATE docs SET type_id = ? WHERE id = ?').run(next.id, docId);
+    this.q('DELETE FROM doc_types WHERE doc_id = ? AND type_id = (SELECT type_id FROM docs WHERE id = ?)').run(docId, docId);
   }
   /** Renames; if the new name exists already, the two are merged. */
   rename(kind, id, name) {
@@ -233,7 +249,9 @@ class Store {
         if (kind === 'tag') this.q('INSERT OR IGNORE INTO doc_tags (doc_id, tag_id) SELECT doc_id, ? FROM doc_tags WHERE tag_id = ?').run(other.id, id);
         else if (kind === 'field') this.q('INSERT OR IGNORE INTO doc_fields (doc_id, field_id, value) SELECT doc_id, ?, value FROM doc_fields WHERE field_id = ?').run(other.id, id);
         else this.q(`UPDATE docs SET ${kind}_id = ? WHERE ${kind}_id = ?`).run(other.id, id);
+        if (kind === 'type') this.q('INSERT OR IGNORE INTO doc_types (doc_id, type_id) SELECT doc_id, ? FROM doc_types WHERE type_id = ?').run(other.id, id);
         this.q(`DELETE FROM ${table} WHERE id = ?`).run(id);
+        if (kind === 'type') docs.forEach((d) => this.#mainType(d));
       }
       docs.forEach((d) => this.reindex(d));
     });
@@ -242,6 +260,7 @@ class Store {
     this.tx(() => {
       const docs = this.docsWith(kind, id);
       this.q(`DELETE FROM ${NAMED[kind]} WHERE id = ?`).run(id);
+      if (kind === 'type') docs.forEach((d) => this.#mainType(d));
       docs.forEach((d) => this.reindex(d));
     });
   }
@@ -401,12 +420,15 @@ class Store {
   docTags(id) {
     return this.q('SELECT g.name FROM doc_tags x JOIN tags g ON g.id = x.tag_id WHERE x.doc_id = ? ORDER BY g.name COLLATE NOCASE').all(id).map((r) => r.name);
   }
+  moreTypes(id) {
+    return this.q('SELECT t.name FROM doc_types x JOIN types t ON t.id = x.type_id WHERE x.doc_id = ? ORDER BY t.name COLLATE NOCASE').all(id).map((r) => r.name);
+  }
   /** Keeps the searchable title, names, tags and notes of a document up to date. */
   reindex(id) {
     const d = this.q(`SELECT d.title, d.notes, d.ref, d.iban, d.folder_id, t.name AS type, c.name AS corr, v.name AS file ${FROM} WHERE d.id = ?`).get(id);
     if (!d) return;
     const fields = this.q('SELECT value FROM doc_fields WHERE doc_id = ?').all(id).map((r) => r.value);
-    const meta = [d.corr, d.type, d.ref, d.iban, d.file, ...this.docTags(id), ...fields, ...this.folderPath(d.folder_id)].filter(Boolean).join(' \n ');
+    const meta = [d.corr, d.type, ...this.moreTypes(id), d.ref, d.iban, d.file, ...this.docTags(id), ...fields, ...this.folderPath(d.folder_id)].filter(Boolean).join(' \n ');
     this.q('UPDATE fts SET title = ?, meta = ?, notes = ? WHERE rowid = ?').run(d.title, meta, d.notes, id);
   }
 
@@ -445,6 +467,12 @@ class Store {
           throw new Error(`This document is protected until ${cur.until}. Protection can only be extended.`);
         }
         if (set.length) this.q(`UPDATE docs SET ${set.join(', ')}, modified_at = ? WHERE id = ?`).run(...val, now(), id);
+        if ('type' in patch) this.#mainType(id);
+        for (const name of patch.removeTypes || []) this.q('DELETE FROM doc_types WHERE doc_id = ? AND type_id = (SELECT id FROM types WHERE name = ?)').run(id, name);
+        for (const name of patch.addTypes || []) {
+          this.q('INSERT OR IGNORE INTO doc_types (doc_id, type_id) VALUES (?, ?)').run(id, this.nameId('type', name));
+          this.#mainType(id);
+        }
         for (const t of patch.addTags || []) this.q('INSERT OR IGNORE INTO doc_tags (doc_id, tag_id) VALUES (?, ?)').run(id, this.nameId('tag', t));
         for (const t of patch.removeTags || []) this.q('DELETE FROM doc_tags WHERE doc_id = ? AND tag_id = (SELECT id FROM tags WHERE name = ?)').run(id, t);
         for (const [name, value] of Object.entries(patch.fields || {})) {
@@ -452,7 +480,7 @@ class Store {
           else this.q('DELETE FROM doc_fields WHERE doc_id = ? AND field_id = (SELECT id FROM fields WHERE name = ?)').run(id, name);
         }
         // A file the person moved by hand stays there until its details change here.
-        if (['title', 'type', 'correspondent', 'docDate', 'ref', 'inbox'].some((k) => k in patch)) this.q('UPDATE versions SET pinned = 0 WHERE doc_id = ? AND pinned = 1').run(id);
+        if (['title', 'type', 'addTypes', 'correspondent', 'docDate', 'ref', 'inbox'].some((k) => k in patch)) this.q('UPDATE versions SET pinned = 0 WHERE doc_id = ? AND pinned = 1').run(id);
         this.reindex(id);
       }
     });
@@ -531,11 +559,12 @@ class Store {
     const is = new Set([...(f.is || []), ...s.is]);
     if (s.match) add('d.id IN (SELECT rowid FROM fts WHERE fts MATCH ?)', s.match);
     if (s.exclude) add('d.id NOT IN (SELECT rowid FROM fts WHERE fts MATCH ?)', s.exclude);
-    if (f.types?.length) add(`d.type_id IN (${marks(f.types)})`, ...f.types);
+    const inTypes = (ids) => add(`(d.type_id IN (${marks(ids)}) OR d.id IN (SELECT doc_id FROM doc_types WHERE type_id IN (${marks(ids)})))`, ...ids, ...ids);
+    if (f.types?.length) (f.allTypes ? f.types.map((x) => [x]) : [f.types]).forEach(inTypes);
     if (f.correspondents?.length) add(`d.correspondent_id IN (${marks(f.correspondents)})`, ...f.correspondents);
     for (const t of f.tags || []) add('d.id IN (SELECT doc_id FROM doc_tags WHERE tag_id = ?)', t);
     if (f.folderId) inFolders(this.folderTree(f.folderId));
-    if (s.names.type) add("t.name LIKE ? ESCAPE '\\'", like(s.names.type));
+    for (const name of s.types) add("(t.name LIKE ? ESCAPE '\\' OR d.id IN (SELECT x.doc_id FROM doc_types x JOIN types g ON g.id = x.type_id WHERE g.name LIKE ? ESCAPE '\\'))", like(name), like(name));
     if (s.names.correspondent) add("c.name LIKE ? ESCAPE '\\'", like(s.names.correspondent));
     if (s.names.folder) inFolders(this.q("SELECT id FROM folders WHERE name LIKE ? ESCAPE '\\'").all(like(s.names.folder)).flatMap((r) => this.folderTree(r.id)));
     for (const t of s.tags) add('d.id IN (SELECT x.doc_id FROM doc_tags x JOIN tags g ON g.id = x.tag_id WHERE g.name = ?)', t);

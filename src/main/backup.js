@@ -11,6 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const cfg = require('./config');
 const { isInside } = require('./security');
+const { rename } = require('./patient');
 const { normalizeRecoveryKey } = require('./crypto');
 const { Vault, VaultError, readHeader, HEADER_FILE, DB_FILE, FILES_DIR } = require('./vault');
 
@@ -31,7 +32,7 @@ async function copyVerified(from, to) {
     await fs.promises.rm(tmp, { force: true });
     throw new Error('A copied file was damaged on the way. Please check the backup drive.');
   }
-  await fs.promises.rename(tmp, to);
+  await rename(tmp, to);
 }
 const blobPath = (root, blob) => path.join(root, FILES_DIR, blob.slice(0, 2), `${blob}.dbx`);
 
@@ -112,7 +113,7 @@ class Backup {
     }
     await copyVerified(path.join(this.vault.dir, HEADER_FILE), path.join(root, HEADER_FILE));
     await fs.promises.writeFile(path.join(root, INDEX, `${stamp}.files`), blobs.join('\n'));
-    await fs.promises.rename(`${db}.part`, db);
+    await rename(`${db}.part`, db);
     await this.#prune(root);
     if (this.vault.store === store) {
       store.setSetting('lastBackup', { at: new Date().toISOString(), dir, files: blobs.length, missing });
@@ -162,7 +163,7 @@ function findBackups(dir) {
 /** Moves a vault folder out of the way, next to where it was. Nothing is ever deleted. */
 async function setAside(dir, why) {
   const aside = `${dir}-${why}-${new Date().toISOString().replace(/[:.]/g, '-')}`;
-  await fs.promises.rename(dir, aside);
+  await rename(dir, aside);
   return aside;
 }
 
@@ -212,7 +213,7 @@ async function restore({ root, snapshot }, secret, vaultDir, onProgress = () => 
     if (fs.readdirSync(vaultDir).length) aside = await setAside(vaultDir, 'before-restore');
     else await fs.promises.rmdir(vaultDir);
   }
-  await fs.promises.rename(stage, vaultDir);
+  await rename(stage, vaultDir);
   return { aside };
 }
 

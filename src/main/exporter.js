@@ -24,9 +24,9 @@ function csvCell(x) {
   if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = `'${s}`;
   return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
-const COLUMNS = ['id', 'title', 'correspondent', 'type', 'folder', 'date', 'due', 'amount', 'currency', 'reference', 'iban', 'tags', 'notes', 'added', 'file'];
+const COLUMNS = ['id', 'title', 'correspondent', 'type', 'folder', 'date', 'due', 'amount', 'currency', 'reference', 'iban', 'tags', 'notes', 'added', 'file', 'more_categories'];
 function csv(docs, files = new Map()) {
-  const rows = docs.map((d) => [d.id, d.title, d.correspondent, d.type, (d.folderPath || []).join(' / '), d.docDate, d.dueDate, d.amount == null ? '' : (d.amount / 100).toFixed(2), d.currency, d.ref, d.iban, d.tags.join(', '), d.notes, d.addedAt, files.get(d.id) || '']);
+  const rows = docs.map((d) => [d.id, d.title, d.correspondent, d.type, (d.folderPath || []).join(' / '), d.docDate, d.dueDate, d.amount == null ? '' : (d.amount / 100).toFixed(2), d.currency, d.ref, d.iban, d.tags.join(', '), d.notes, d.addedAt, files.get(d.id) || '', d.moreTypes.join(', ')]);
   return `\ufeff${[COLUMNS, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n')}\r\n`;
 }
 

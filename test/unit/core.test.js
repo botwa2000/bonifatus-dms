@@ -222,7 +222,72 @@ test('search syntax', () => {
   assert.equal(parse('"exakte wortfolge" -alt').match, '("exakte wortfolge") NOT "alt"*');
   assert.equal(parse('-alt').exclude, '"alt"*');
   const q = parse('type:invoice from:"Deutsche Telekom" tag:haus after:2024 before:2024-06 amount:>=99,90 is:inbox');
-  assert.deepEqual([q.names, q.tags, q.after, q.before, q.amount, q.is], [{ type: 'invoice', correspondent: 'Deutsche Telekom' }, ['haus'], '2024-01-01', '2024-06-31', [{ op: '>=', cents: 9990 }], ['inbox']]);
+  assert.deepEqual([q.names, q.types, q.tags, q.after, q.before, q.amount, q.is], [{ correspondent: 'Deutsche Telekom' }, ['invoice'], ['haus'], '2024-01-01', '2024-06-31', [{ op: '>=', cents: 9990 }], ['inbox']]);
+});
+
+test('several categories: search, counts, merge, delete, upgrade of an older vault', () => {
+  const { Store } = require('../../src/main/db');
+  const file = dir('types.db');
+  const key = c.randomKey();
+  let s = new Store(openEncrypted(file, key), key);
+  s.seedDefaults(cfg.defaults);
+  const add = (n, patch) => {
+    const id = s.addDoc({ title: `T${n}`, name: `T${n}.pdf`, ext: 'pdf', blob: String(n).padStart(32, '0'), size: 10, sha256: `types${n}` });
+    s.update([id], patch);
+    return id;
+  };
+  const a = add(1, { type: 'Invoice', amount: 100, currency: 'EUR' });
+  // As left by the version before: no table for further categories.
+  s.db.exec('DROP TABLE doc_types');
+  s.db.pragma('user_version = 2');
+  s.close();
+  s = new Store(openEncrypted(file, key), key);
+  assert.equal(s.doc(a).type, 'Invoice', 'the category survives the upgrade');
+  assert.deepEqual(s.doc(a).moreTypes, []);
+
+  s.update([a], { addTypes: ['Tax document', 'Real estate', 'invoice'] });
+  const b = add(2, { type: 'Tax document' });
+  const d = add(3, { addTypes: ['Real estate'] });
+  assert.deepEqual([s.doc(a).type, s.doc(a).moreTypes], ['Invoice', ['Real estate', 'Tax document']], 'the main one is not repeated');
+  assert.deepEqual([s.doc(d).type, s.doc(d).moreTypes], ['Real estate', []], 'the first category becomes the main one');
+  const id = (n) => s.findName('type', n).id;
+  const count = (n) => s.names('type').find((x) => x.name === n).count;
+  const find = (f) => s.list(f).rows.map((r) => r.id).sort();
+  assert.deepEqual([count('Invoice'), count('Tax document'), count('Real estate')], [1, 2, 2]);
+  assert.deepEqual(find({ types: [id('Tax document')] }), [a, b]);
+  assert.deepEqual(find({ types: [id('Tax document'), id('Real estate')] }), [a, b, d]);
+  assert.deepEqual(find({ types: [id('Tax document'), id('Real estate')], allTypes: true }), [a]);
+  assert.deepEqual(find({ text: 'type:tax' }), [a, b]);
+  assert.deepEqual(find({ text: 'type:tax type:"real estate"' }), [a]);
+  assert.deepEqual(find({ text: 'estate' }), [a, d], 'found by plain words too');
+  assert.equal(s.report('type', {}).reduce((n, r) => n + r.count, 0), 1, 'an amount counts once');
+
+  s.update([a], { type: 'Tax document' });
+  assert.deepEqual([s.doc(a).type, s.doc(a).moreTypes], ['Tax document', ['Real estate']]);
+  s.rename('type', id('Real estate'), 'Tax document');
+  assert.deepEqual([s.doc(a).moreTypes, s.doc(d).type], [[], 'Tax document'], 'merging leaves no double');
+  s.update([a], { addTypes: ['Letter', 'Medical'], removeTypes: ['Letter'] });
+  s.removeName('type', id('Tax document'));
+  assert.equal(s.doc(a).type, 'Letter', 'a deleted main category is replaced by a further one');
+  assert.deepEqual(find({ text: 'type:tax' }), []);
+  s.trash([a]);
+  assert.equal(count('Medical'), 0);
+  s.purge([a]);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM doc_types').get().n, 0);
+  assert.deepEqual(s.check(), []);
+  s.close();
+});
+
+test('a file held by another program for a moment is not an error', async () => {
+  const { patiently, patientlySync } = require('../../src/main/patient');
+  const busy = (times, code = 'EPERM') => () => {
+    if (times-- > 0) throw Object.assign(new Error('held'), { code });
+    return 'done';
+  };
+  assert.equal(patientlySync(busy(2)), 'done');
+  assert.equal(await patiently(busy(2, 'EBUSY')), 'done');
+  assert.throws(() => patientlySync(busy(1, 'ENOENT')), /held/, 'other errors are reported at once');
+  assert.throws(() => patientlySync(busy(99)), /held/, 'it does not wait forever');
 });
 
 test('documents: search, filters, merge, trash, protection', () => {

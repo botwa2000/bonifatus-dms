@@ -54,6 +54,12 @@ document management, paperless, document archive, encrypted documents, scan orga
 
 Leave empty for the first submission (Partner Center asks for that).
 
+1.2.0:
+- A document can be in several categories, for example Invoice, Tax and Real estate, and is found under each of them
+- Filter by documents that are in all chosen categories
+- Further categories are suggested, and rules can add them
+- Saving no longer fails when a virus scanner holds a file for a moment
+
 1.1.2:
 - Column titles in the document list; click one to sort
 - Each document shows its folder

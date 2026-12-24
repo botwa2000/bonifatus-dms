@@ -193,10 +193,11 @@ function drawFilters() {
   const box = $('#filters');
   const y = box.scrollTop;
   const chip = (key, val, label, count) => L`<button class="chip" data-key="${key}" data-val="${esc(val)}" aria-pressed="${(app.filter[key] || []).includes(val)}"><span>${esc(label)}</span>${count ? `<small>${num(count)}</small>` : ''}</button>`;
+  const both = (k) => (k === 'types' && app.filter.types?.length > 1 ? L`<label class="check"><input type="checkbox" id="f-all-types" ${app.filter.allTypes ? 'checked' : ''}><span>Only documents in all chosen categories</span></label>` : '');
   box.innerHTML = L`<div class="filters-head"><h2>Filters</h2><button class="link-btn" id="f-clear">Clear</button></div>
     ${FACETS.map(([k, kind, label]) => {
     const all = app.names[kind].filter((n) => n.count || (app.filter[k] || []).includes(n.id)).sort((a, b) => b.count - a.count).slice(0, 20);
-    return all.length ? L`<div class="facet"><span class="facet-title">${esc(t(label))}</span><div class="chips">${all.map((n) => chip(k, n.id, n.name, n.count)).join('')}</div></div>` : '';
+    return all.length ? L`<div class="facet"><span class="facet-title">${esc(t(label))}</span><div class="chips">${all.map((n) => chip(k, n.id, n.name, n.count)).join('')}</div>${both(k)}</div>` : '';
   }).join('')}
     <div class="facet"><span class="facet-title">Document date</span><div class="date-row"><label class="field"><span>From</span><input type="date" data-date="from" value="${esc(app.filter.from)}"></label><label class="field"><span>Until</span><input type="date" data-date="to" value="${esc(app.filter.to)}"></label></div></div>
     <div class="facet"><span class="facet-title">Status</span><div class="chips">${Object.entries(IS).filter(([k]) => k !== 'unfiled' || !app.inFolder()).map(([k, l]) => chip('is', k, t(l))).join('')}</div></div>
@@ -324,6 +325,10 @@ const selActions = {
   async category(ids) {
     const name = await ask({ title: 'Set category', label: 'Category', suggestions: app.names.type.map((n) => n.name), ok: 'Set', hint: 'The files move to the folder of this category.' });
     if (name) bulk(ids, { type: name }, 'Saved');
+  },
+  async addCategory(ids) {
+    const name = await ask({ title: 'Add category', label: 'Category', suggestions: app.names.type.map((n) => n.name), ok: 'Add' });
+    if (name) bulk(ids, { addTypes: [name] }, 'Category added');
   },
   async tag(ids) {
     const name = await ask({ title: 'Add tag', label: 'Tag', suggestions: app.names.tag.map((n) => n.name), ok: 'Add' });
@@ -529,6 +534,7 @@ function wire() {
       show();
     } else chipClick(e);
   });
+  $('#filters').addEventListener('change', (e) => e.target.id === 'f-all-types' && setFilter('allTypes', e.target.checked));
   $('#filters').addEventListener('change', (e) => e.target.dataset.date && setFilter(e.target.dataset.date, e.target.value || null));
   $('#btn-filters').addEventListener('click', (e) => {
     const b = e.currentTarget;
@@ -659,7 +665,7 @@ async function opened() {
       const item = (a, label, ic, extra = {}) => ({ label, icon: ic, run: () => selActions[a](ids), ...extra });
       showMenu(at, app.route === 'trash' ? [item('restore', 'Restore', 'undo'), item('purge', 'Delete for good', 'trash', { danger: true })] : [
         ...(ids.length === 1 ? [{ label: 'Open', icon: 'file', run: () => app.openDoc(ids[0], list.rows.map((r) => r.id)) }, { label: 'Open in app', icon: 'external', run: () => attempt(() => call('docs:openExternal', ids[0], null)) }, 'sep'] : []),
-        item('file', 'File it', 'check'), app.inFolder() ? item('category', 'Set category…', 'folder') : item('folder', 'Put in folder…', 'folder'), item('tag', 'Add tag…', 'tag'), item('edit', 'Edit…', 'pencil'),
+        item('file', 'File it', 'check'), app.inFolder() ? item('category', 'Set category…', 'folder') : item('folder', 'Put in folder…', 'folder'), item('addCategory', 'Add category…', 'grid'), item('tag', 'Add tag…', 'tag'), item('edit', 'Edit…', 'pencil'),
         { label: 'Favorite', icon: 'star', run: () => bulk(ids, { fav: true }, 'Marked as favorite') },
         item('export', 'Export…', 'download'), 'sep', item('trash', 'Move to trash', 'trash', { danger: true }),
       ]);

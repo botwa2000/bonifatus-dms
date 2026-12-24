@@ -142,7 +142,10 @@ button.row:hover, .row.link:hover { background: var(--surface-3); }
 .field textarea:focus { border-color: var(--accent); outline: none; }
 .side-body h3 { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; }
 .chip .x { border: 0; background: transparent; padding: 0 0 0 2px; color: inherit; font-size: 15px; line-height: 1; }
-.tag-add { border: 1px dashed var(--line-strong); background: transparent; height: 32px; border-radius: 16px; padding: 0 12px; font-size: 13px; width: 120px; color: var(--text); }
+.more-types > span { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 6px; }
+.facet .check { margin-top: 10px; }
+.tag-add, .type-add { border: 1px dashed var(--line-strong); background: transparent; height: 32px; border-radius: 16px; padding: 0 12px; font-size: 13px; width: 120px; color: var(--text); }
+.type-add { width: 150px; }
 .side-foot { padding: 12px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; }
 .side-foot .btn-primary { flex: 1; justify-content: center; }
 .plain { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; user-select: text; }

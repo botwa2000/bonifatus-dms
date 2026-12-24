@@ -145,6 +145,25 @@ try {
     const d = await call('docs:get', b.id);
     return d.title === 'Strom Jahresabrechnung' && d.tags.includes('wohnung');
   }));
+  for (const name of ['Tax document', 'Real estate']) {
+    await page.fill('.type-add', name);
+    await page.press('.type-add', 'Enter');
+    await page.waitForSelector(`[data-untype="${name}"]`);
+  }
+  const main = (await call('docs:get', b.id)).type;
+  await check('a document has several categories', async () => {
+    const d = await call('docs:get', b.id);
+    return !!main && main !== 'Real estate' && ['Tax document', 'Real estate'].every((n) => d.moreTypes.includes(n));
+  });
+  await check('and is found under each of them', async () => {
+    for (const q of [`type:"${main}"`, 'type:tax', 'type:"real estate"', `type:"${main}" type:tax type:"real estate"`]) if (!(await find(q)).some((d) => d.id === b.id)) return false;
+    return true;
+  });
+  await shot('09-categories');
+  await page.fill('.type-add', 'Medical');
+  await page.press('.type-add', 'Enter');
+  await page.click('[data-untype="Medical"]');
+  await check('a further category can be removed', () => until(async () => !(await call('docs:get', b.id)).moreTypes.includes('Medical') && (await page.locator('[data-untype="Medical"]').count()) === 0));
   await page.fill('[data-f=amount]', '1.234,50');
   await page.press('[data-f=amount]', 'Tab');
   await check('typed amount is understood', () => until(async () => (await call('docs:get', b.id)).amount === 123450));
@@ -210,7 +229,20 @@ try {
   await check('a combined PDF does not count amounts twice', async () => (await call('docs:get', comb.id)).amount === null);
   const folder = (await call('folders:list'))[0].id;
   await call('rules:save', { id: null, enabled: true, name: 'Reisen', all: true, when: [{ field: 'text', op: 'contains', value: 'teneriffa' }], then: { type: null, correspondent: null, folderId: folder, tags: ['urlaub'], file: true } });
+  await call('rules:save', { id: null, enabled: true, name: 'Urlaub', all: true, when: [{ field: 'text', op: 'contains', value: 'teneriffa' }], then: { type: null, types: ['Travel', 'Tax document'], correspondent: null, folderId: null, tags: [], file: false } });
   await call('docs:applyRules', null);
+  await check('rules add categories', async () => (await find('type:travel type:tax')).length === 2, (await find('type:travel')).map((d) => [d.type, d.moreTypes]));
+  await page.click('.sidebar [data-route=all]');
+  await page.waitForSelector('.lrow');
+  await page.click('#btn-filters');
+  const typeId = async (n) => (await call('names:list', 'type')).find((z) => z.name === n).id;
+  for (const n of ['Tax document', 'Real estate']) await page.click(`#filters [data-key=types][data-val="${await typeId(n)}"]`);
+  const either = await page.waitForFunction(() => document.querySelectorAll('.lrow').length).then((h) => h.jsonValue());
+  await page.click('#f-all-types');
+  await check('filter: only documents in all chosen categories', () => until(async () => (await page.locator('.lrow').count()) === 1 && either > 1 && /Real estate/.test(await page.textContent('.lrow .opt'))), either);
+  await shot('07-all-categories');
+  await page.click('#f-clear');
+  await page.click('#btn-filters');
   await check('rules', async () => (await find('tag:urlaub')).length === 2, (await find('tag:urlaub')).length);
   for (const [route, sel] of [['correspondents', '.rows'], ['types', '.rows'], ['tags', '.rows'], ['reports', '.hbar'], ['due', '.lrow'], ['help', '.help .steps'], ['settings', '.set-row']]) {
     await page.click(`.sidebar [data-route=${route}]`);

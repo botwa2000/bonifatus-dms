@@ -26,6 +26,7 @@
  "no such page",
  "rech tele",
  "\"final notice\"",
+ "category:invoice category:tax",
  "tag:tax folder:home",
  "is:due is:overdue is:favorite is:inbox",
  "{0} · {1}{2}<br>SHA-256 {3}",

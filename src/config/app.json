@@ -14,6 +14,7 @@
     "suggestAlphabet": "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789",
     "clipboardClearSeconds": 30
   },
+  "categories": { "moreMinWords": 2 },
   "limits": {
     "importFileBytes": 1073741824,
     "importFilesPerRun": 20000,

@@ -39,6 +39,7 @@ Get **BoniDMS** from the [Microsoft Store](https://apps.microsoft.com/detail/9MX
 - **Inbox**: new documents wait there until you have checked them. One click files a document and opens the next.
 
 **Organising**
+- A document can be in several categories. The main one decides file name, folder and sums; search and filters find it under each.
 - Correspondents, categories, tags, nested folders, your own fields, notes, favorites, links between documents, "similar documents".
 - Edit, tag, move or file many documents at once. Rename and merge names.
 - **Versions**: add a new version, look at old ones, go back.
@@ -46,7 +47,7 @@ Get **BoniDMS** from the [Microsoft Store](https://apps.microsoft.com/detail/9MX
 
 **Finding**
 - Full-text search as you type, with the matching passage in the list and the hit marked on the page.
-- `"exact words"`, `-without`, `from:telekom`, `type:invoice`, `tag:car`, `folder:taxes`, `after:2024-03`, `before:2025`, `amount:>100`, `is:overdue`.
+- `"exact words"`, `-without`, `from:telekom`, `type:invoice` (`type:invoice type:tax` = in both), `tag:car`, `folder:taxes`, `after:2024-03`, `before:2025`, `amount:>100`, `is:overdue`.
 - Filters, saved searches, list and preview layouts. Tested with 20,000 documents.
 
 **Working with documents**
@@ -120,6 +121,7 @@ src/main/              main process: the only part that has keys and disk access
   hello.js             Windows Hello unlock through native/hello/BoniDMSHello.cs
   account.js           opens an unprotected vault for this Windows account
   organizer.js  naming.js   normal folder: files by category, name patterns, changes from outside
+  patient.js           tries again when another program holds a file for a moment
   i18n.js              language of the main process and dictionaries
   db.js  search.js     encrypted index and the search language
   pipeline.js          import → read → fill in → rules

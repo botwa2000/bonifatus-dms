@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const sec = require('../../src/main/security');
 const { Vault } = require('../../src/main/vault');
-const { Pipeline, ruleMatches, typeByWords, vote, GENERIC_NAME } = require('../../src/main/pipeline');
+const { Pipeline, ruleMatches, typeByWords, moreTypesByWords, vote, GENERIC_NAME } = require('../../src/main/pipeline');
 const { Backup, findBackups, restore, verifyVault } = require('../../src/main/backup');
 const { Exporter, csvCell, exportName } = require('../../src/main/exporter');
 
@@ -76,6 +76,9 @@ test('rules, type recognition, learning', () => {
   assert.ok(!ruleMatches({ ...r, enabled: false }, { text: 'stadt werke', title: '' }));
   assert.equal(typeByWords([{ name: 'A', words: ['rechnung'] }, { name: 'B', words: ['vertrag', 'laufzeit'] }], 'Vertrag mit Laufzeit, siehe Rechnung'), 'B');
   assert.equal(typeByWords([{ name: 'A', words: [] }], 'x'), null);
+  const own = [...require('../../src/main/config').defaults.types, { name: 'Real estate', words: ['hausgeld'] }];
+  assert.deepEqual(moreTypesByWords(own, 'Sehr geehrte Damen, Rechnung, Rechnungsnummer 7', 'Contract'), [], 'one common word is not enough');
+  assert.deepEqual(moreTypesByWords(own, 'Rechnung über Hausgeld, Finanzamt, Steuerbescheid', 'Invoice'), ['Tax document', 'Real estate']);
   assert.equal(vote([{ t: 1 }, { t: 1 }, { t: 2 }], (d) => d.t), 1);
   assert.equal(vote([{ t: 1 }], (d) => d.t), null);
   assert.ok(GENERIC_NAME.test('scan001') && GENERIC_NAME.test('IMG 20240101 1234') && !GENERIC_NAME.test('Mietvertrag'));

@@ -1,6 +1,6 @@
 // The document list: rows or preview cards, drawn only where visible, so it stays fast with
 // tens of thousands of documents.
-import { $, call, debounce, docSub, esc, formatDay, isLate, money, thumbUrl } from './util.js';
+import { $, call, debounce, docSub, esc, formatDay, isLate, money, thumbUrl, typeNames } from './util.js';
 import { icon } from './icons.js';
 import { L, t, tn } from './i18n.js';
 
@@ -178,14 +178,14 @@ export class DocList {
     const s = this.snips.get(r.id);
     if (s?.includes('\x01')) return esc(s.replace(/\s+/g, ' ')).replaceAll('\x01', '<mark>').replaceAll('\x02', '</mark>');
     if (r.state === 'pending') return esc(t('Reading text…'));
-    return r.tags.length ? r.tags.map((t) => L`<span class="minitag">${esc(t)}</span>`).join('') : esc([this.folder(r) || r.type, r.pages > 1 ? tn(r.pages, 'page') : ''].filter(Boolean).join(' · '));
+    return r.tags.length ? r.tags.map((t) => L`<span class="minitag">${esc(t)}</span>`).join('') : esc([this.folder(r) || typeNames(r), r.pages > 1 ? tn(r.pages, 'page') : ''].filter(Boolean).join(' · '));
   }
   #row(i) {
     const r = this.rows[i];
     const due = r.dueDate && !r.dueDone ? L`<span class="due${isLate(r) ? ' late' : ''}" title="Due ${esc(formatDay(r.dueDate))}">${icon('bell', 16)}</span>` : '';
     const el = this.#make('lrow', i, L`${this.#tick(r)}<div class="lt">${this.#pic(r)}</div>
       <div class="name">${r.inbox && !r.deletedAt ? L`<b class="new" title="In inbox">${esc(r.title)}</b>` : `<b>${esc(r.title)}</b>`}<span data-sub>${this.#subHtml(r)}</span></div>
-      <div class="c">${esc(r.correspondent)}</div><div class="c opt">${esc(r.type)}</div><div class="c">${esc(formatDay(r.docDate))}</div>
+      <div class="c">${esc(r.correspondent)}</div><div class="c opt" title="${esc(typeNames(r))}">${esc(typeNames(r))}</div><div class="c">${esc(formatDay(r.docDate))}</div>
       <div class="c r">${esc(money(r.amount, r.currency))}</div>
       <div class="flags">${due}${r.protectedUntil ? L`<span title="Protected until ${esc(formatDay(r.protectedUntil))}">${icon('shield', 16)}</span>` : ''}${r.fav ? L`<span class="on" title="Favorite">${icon('star', 16)}</span>` : ''}</div>`);
     el.style.top = `${i * ROW}px`;

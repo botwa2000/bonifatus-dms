@@ -151,5 +151,7 @@ export async function ask({ title, label, value = '', suggestions = [], ok = 'Sa
 
 export const thumbUrl = (d) => `dv://thumb/${d.id}?v=${d.version}-${d.state}`;
 export const pageUrl = (id, n, page, w) => `dv://page/${id}/${n}/${page}?w=${Math.round(w)}`;
-export const docSub = (d) => [d.correspondent, d.type, formatDay(d.docDate)].filter(Boolean).join(' · ');
+/** All categories of a document, the main one first. */
+export const typeNames = (d) => [d.type, ...(d.moreTypes || [])].filter(Boolean).join(', ');
+export const docSub = (d) => [d.correspondent, typeNames(d), formatDay(d.docDate)].filter(Boolean).join(' · ');
 export const isLate = (d) => d.dueDate && !d.dueDone && d.dueDate < today();

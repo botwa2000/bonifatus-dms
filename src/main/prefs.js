@@ -4,6 +4,7 @@
 // wrapped for Windows Hello, which only this PC's TPM can unwrap after fingerprint, face or PIN.
 const fs = require('fs');
 const path = require('path');
+const { renameSync } = require('./patient');
 
 const VALID = {
   theme: (x) => ['system', 'light', 'dark'].includes(x),
@@ -41,7 +42,7 @@ class Prefs {
     else if (VALID[key]?.(value)) this.data[key] = value;
     else return;
     fs.writeFileSync(`${this.file}.tmp`, JSON.stringify(this.data, null, 1), { mode: 0o600 });
-    fs.renameSync(`${this.file}.tmp`, this.file);
+    renameSync(`${this.file}.tmp`, this.file);
   }
   bounds() {
     return this.data.window || { width: 1400, height: 900 };

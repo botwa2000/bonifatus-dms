@@ -116,7 +116,7 @@ export async function reports(app, by = 'year') {
   const max = {};
   for (const r of list) max[r.currency] = Math.max(max[r.currency] || 0, Math.abs(r.amount));
   render(`${head('Amounts', 'All documents with an amount', L`<div class="seg">${[['year', 'By year'], ['correspondent', 'By correspondent'], ['type', 'By category']].map(([k, l]) => L`<button data-by="${k}" aria-pressed="${k === by}">${esc(t(l))}</button>`).join('')}</div><button class="btn-outline" data-csv>${icon('download', 16)}Export list</button>`)}
-    ${list.length ? L`<div class="rows">${list.map((r, i) => L`<button class="row" data-i="${i}"><span class="t"><b>${esc(NO_NAME.includes(r.label) ? t(r.label) : r.label)}</b><span>${plural(r.count, 'document')}</span></span><span class="hbar"><div style="width:${max[r.currency] ? (Math.abs(r.amount) / max[r.currency]) * 100 : 0}%"></div></span><span class="num" style="width:130px;text-align:right">${esc(money(r.amount, r.currency || null))}</span></button>`).join('')}</div>` : L`<div class="empty"><div class="big">${icon('chart', 32)}</div><p>Amounts found on invoices and receipts are added up here.</p></div>`}`);
+    ${by === 'type' ? L`<p class="muted small">Each document counts once, under its main category.</p>` : ''}${list.length ? L`<div class="rows">${list.map((r, i) => L`<button class="row" data-i="${i}"><span class="t"><b>${esc(NO_NAME.includes(r.label) ? t(r.label) : r.label)}</b><span>${plural(r.count, 'document')}</span></span><span class="hbar"><div style="width:${max[r.currency] ? (Math.abs(r.amount) / max[r.currency]) * 100 : 0}%"></div></span><span class="num" style="width:130px;text-align:right">${esc(money(r.amount, r.currency || null))}</span></button>`).join('')}</div>` : L`<div class="empty"><div class="big">${icon('chart', 32)}</div><p>Amounts found on invoices and receipts are added up here.</p></div>`}`);
   page.onclick = async (e) => {
     const b = e.target.closest('button');
     if (b?.dataset.by) reports(app, b.dataset.by);
@@ -136,7 +136,7 @@ export async function reports(app, by = 'year') {
 const FIELDS = { text: 'Text', title: 'Title', correspondent: 'Correspondent', type: 'Category' };
 const describe = (app, r) => {
   const when = r.when.map((c) => t(c.op === 'not' ? '{field} does not contain “{value}”' : '{field} contains “{value}”', { field: t(FIELDS[c.field]), value: c.value })).join(` ${t(r.all ? 'and' : 'or')} `);
-  const then = [r.then.type && t('category {name}', { name: r.then.type }), r.then.correspondent && t('from {name}', { name: r.then.correspondent }), r.then.folderId && !app.inFolder() && t('folder {name}', { name: app.folderName(r.then.folderId) }), r.then.tags.length && t('tags {names}', { names: r.then.tags.join(', ') }), r.then.file && t('file it')].filter(Boolean).join(', ');
+  const then = [r.then.type && t('category {name}', { name: r.then.type }), r.then.types?.length && t('also in {names}', { names: r.then.types.join(', ') }), r.then.correspondent && t('from {name}', { name: r.then.correspondent }), r.then.folderId && !app.inFolder() && t('folder {name}', { name: app.folderName(r.then.folderId) }), r.then.tags.length && t('tags {names}', { names: r.then.tags.join(', ') }), r.then.file && t('file it')].filter(Boolean).join(', ');
   return `${when} → ${then || t('nothing yet')}`;
 };
 async function editRule(app, rule) {
@@ -150,6 +150,7 @@ async function editRule(app, rule) {
       <div id="r-conds" class="form">${r.when.map(cond).join('')}</div><button type="button" class="link-btn" id="r-add">Add condition</button>
       <div class="two"><label class="field"><span>Set category</span><input id="r-type" list="r-types" value="${esc(r.then.type)}"></label><label class="field"><span>Set correspondent</span><input id="r-corr" list="r-corrs" value="${esc(r.then.correspondent)}"></label></div>
       <div class="two"><label class="field" ${app.inFolder() ? 'hidden' : ''}><span>Put in folder</span><select id="r-folder"><option value="">Leave as it is</option>${app.folderOptions(r.then.folderId)}</select></label><label class="field"><span>Add tags (separated by commas)</span><input id="r-tags" value="${esc(r.then.tags.join(', '))}"></label></div>
+      <label class="field"><span>Add categories (separated by commas)</span><input id="r-more" value="${esc((r.then.types || []).join(', '))}"></label>
       <label class="check"><input type="checkbox" id="r-file" ${r.then.file ? 'checked' : ''}><span>File it without review (skip the inbox)</span></label>
       <datalist id="r-types">${opts('type')}</datalist><datalist id="r-corrs">${opts('correspondent')}</datalist>`,
     setup: (d) => {
@@ -164,7 +165,8 @@ async function editRule(app, rule) {
       const name = $('#r-name', d).value.trim();
       if (!name) throw new Error('Please give the rule a name.');
       if (!when.length) throw new Error('Please enter at least one condition.');
-      const then = { type: $('#r-type', d).value.trim() || null, correspondent: $('#r-corr', d).value.trim() || null, folderId: Number($('#r-folder', d).value) || null, tags: $('#r-tags', d).value.split(',').map((t) => t.trim()).filter(Boolean), file: $('#r-file', d).checked };
+      const names = (id) => $(id, d).value.split(',').map((x) => x.trim()).filter(Boolean);
+      const then = { type: $('#r-type', d).value.trim() || null, types: names('#r-more'), correspondent: $('#r-corr', d).value.trim() || null, folderId: Number($('#r-folder', d).value) || null, tags: names('#r-tags'), file: $('#r-file', d).checked };
       await call('rules:save', { id: rule?.id ?? null, enabled: r.enabled, name, all: !!$('#r-all', d).value, when, then });
       return true;
     },

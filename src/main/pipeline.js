@@ -34,6 +34,22 @@ function typeByWords(types, text) {
   return best?.name || null;
 }
 
+const SHIPPED = new Set(cfg.defaults.types.flatMap((x) => x.words.map((w) => w.toLowerCase())));
+/**
+ * Further categories a text belongs to. One word the person entered is enough; the shipped words are common
+ * ("receipt", "patient"), so several different ones must appear.
+ */
+function moreTypesByWords(types, text, main) {
+  const all = text.toLowerCase();
+  return types.filter((x) => {
+    if (x.name === main) return false;
+    const hits = x.words.map((w) => w.toLowerCase()).filter((w) => all.includes(w));
+    // "invoice" inside "invoice number" is not a second word.
+    const different = hits.filter((w) => !hits.some((o) => o !== w && o.includes(w)));
+    return hits.some((w) => !SHIPPED.has(w)) || different.length >= cfg.categories.moreMinWords;
+  }).map((x) => x.name);
+}
+
 /** The value most of the similar, already filed documents agree on. */
 function vote(docs, pick) {
   const n = new Map();
@@ -274,6 +290,11 @@ class Pipeline extends EventEmitter {
       if (job.source === 'combined') found = { ...found, amount: null };
       if (job.source === 'combined') guess.dueDate = null;
       for (const [k, val] of Object.entries(guess)) if (val && !doc[k]) patch[k] = val;
+      if (patch.type) {
+        const learned = like.map((d) => store.moreTypes(d.id));
+        const agreed = [...new Set(learned.flat())].filter((name) => vote(learned, (l) => l.includes(name) && name));
+        patch.addTypes = [...new Set([...moreTypesByWords(store.names('type'), text, patch.type), ...agreed])];
+      }
       if (found.amount && doc.amount == null) Object.assign(patch, { amount: found.amount, currency: found.currency || this.settings().currency });
       if (mail?.subject) patch.title = mail.subject;
       else if (GENERIC_NAME.test(doc.title) && (patch.type || patch.correspondent)) patch.title = [patch.type, patch.correspondent, patch.docDate].filter(Boolean).join(' – ');
@@ -295,14 +316,16 @@ class Pipeline extends EventEmitter {
         const text = store.text(id);
         let hit = false;
         for (const r of rules) {
-          if (!ruleMatches(r, { text, title: d.title, correspondent: d.correspondent, type: d.type })) continue;
+          if (!ruleMatches(r, { text, title: d.title, correspondent: d.correspondent, type: [d.type, ...d.moreTypes].join('\n') })) continue;
           hit = true;
-          const patch = { addTags: r.then.tags };
-          if (r.then.type) patch.type = d.type = r.then.type;
+          const patch = { addTags: r.then.tags, addTypes: r.then.types || [] };
+          if (r.then.type) patch.type = r.then.type;
           if (r.then.correspondent) patch.correspondent = d.correspondent = r.then.correspondent;
           if (r.then.folderId && store.folderPath(r.then.folderId).length) patch.folderId = r.then.folderId;
           if (r.then.file) patch.inbox = false;
           store.update([id], patch);
+          d.moreTypes = store.moreTypes(id);
+          d.type = store.doc(id).type;
         }
         if (hit) n++;
       }
@@ -311,4 +334,4 @@ class Pipeline extends EventEmitter {
   }
 }
 
-module.exports = { Pipeline, ruleMatches, typeByWords, vote, GENERIC_NAME };
+module.exports = { Pipeline, ruleMatches, typeByWords, moreTypesByWords, vote, GENERIC_NAME };

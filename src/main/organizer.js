@@ -11,22 +11,10 @@ const { EventEmitter } = require('events');
 const cfg = require('./config');
 const sec = require('./security');
 const { targetOf } = require('./naming');
+const { rename, remove } = require('./patient');
 
 const stampOf = (st) => `${st.size}:${Math.round(st.mtimeMs)}`;
 const key = (p) => p.toLowerCase();
-/** Virus scanners and the search index hold a new file for a moment: try again a few times. */
-async function patiently(fn) {
-  for (let i = 0; ; i++) {
-    try {
-      return await fn();
-    } catch (e) {
-      if (i >= cfg.folder.busyTries || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
-      await new Promise((r) => setTimeout(r, cfg.folder.busyWaitMs));
-    }
-  }
-}
-const rename = (a, b) => patiently(() => fs.promises.rename(a, b));
-const remove = (f) => patiently(() => fs.promises.rm(f, { force: true }));
 const statOrNull = (p) => fs.promises.stat(p).catch(() => null);
 
 class Organizer extends EventEmitter {

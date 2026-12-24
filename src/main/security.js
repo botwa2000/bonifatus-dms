@@ -95,7 +95,7 @@ const v = {
     if (!isObj(f)) fail('bad filter');
     return {
       text: f.text ? v.str(f.text, 500) : '',
-      types: v.list(f.types, v.id), correspondents: v.list(f.correspondents, v.id), tags: v.list(f.tags, v.id),
+      types: v.list(f.types, v.id), allTypes: f.allTypes === true, correspondents: v.list(f.correspondents, v.id), tags: v.list(f.tags, v.id),
       folderId: v.optId(f.folderId),
       from: v.date(f.from), to: v.date(f.to),
       is: v.list(f.is, (x) => v.oneOf(x, ['inbox', 'favorite', 'due', 'overdue', 'protected', 'untagged', 'unfiled']), 7),
@@ -118,6 +118,7 @@ const v = {
     if (has('iban')) out.iban = v.optStr(p.iban, 42);
     if (has('notes')) out.notes = v.str(p.notes, cfg.limits.textFieldChars, { allowEmpty: true, multiline: true });
     for (const k of ['addTags', 'removeTags']) if (has(k)) out[k] = v.list(p[k], (t) => v.str(t, 60));
+    for (const k of ['addTypes', 'removeTypes']) if (has(k)) out[k] = v.list(p[k], (x) => v.str(x, 120), 20);
     if (has('fields')) {
       if (!isObj(p.fields) || Object.keys(p.fields).length > 50) fail('bad fields');
       out.fields = Object.fromEntries(Object.entries(p.fields).map(([k, val]) => [v.str(k, 60), v.optStr(val, 1000)]));
@@ -126,7 +127,7 @@ const v = {
   },
   rule(r) {
     if (!isObj(r) || !isObj(r.then)) fail('bad rule');
-    const then = { type: v.optStr(r.then.type, 120), correspondent: v.optStr(r.then.correspondent, 120), folderId: v.optId(r.then.folderId), tags: v.list(r.then.tags, (t) => v.str(t, 60), 20), file: r.then.file === true };
+    const then = { type: v.optStr(r.then.type, 120), types: v.list(r.then.types, (x) => v.str(x, 120), 20), correspondent: v.optStr(r.then.correspondent, 120), folderId: v.optId(r.then.folderId), tags: v.list(r.then.tags, (t) => v.str(t, 60), 20), file: r.then.file === true };
     const when = v.list(r.when, (c) => {
       if (!isObj(c)) fail('bad condition');
       return { field: v.oneOf(c.field, ['text', 'title', 'correspondent', 'type']), op: v.oneOf(c.op, ['contains', 'not']), value: v.str(c.value, 200) };

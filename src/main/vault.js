@@ -12,6 +12,7 @@ const c = require('./crypto');
 const cfg = require('./config');
 const { openEncrypted } = require('./native');
 const { Store } = require('./db');
+const { renameSync } = require('./patient');
 const { t } = require('./i18n');
 
 const HEADER_FILE = 'vault.json';
@@ -35,7 +36,7 @@ function writeAtomic(file, data) {
   } finally {
     fs.closeSync(fd);
   }
-  fs.renameSync(tmp, file);
+  renameSync(tmp, file);
 }
 
 function readHeader(dir) {

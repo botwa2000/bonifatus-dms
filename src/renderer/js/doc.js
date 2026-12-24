@@ -224,6 +224,7 @@ export class DocView {
         <label class="field"><span>Category</span><input data-f="type" list="dl-type" value="${esc(d.type)}" maxlength="120"></label>${list('dl-type', 'type')}
         ${this.app.inFolder() ? '' : L`<label class="field"><span>Folder</span><select data-f="folderId"><option value="">No folder</option>${folderOptions(d.folderId)}</select></label>`}
       </div>
+      <div class="more-types"><span>Also in these categories</span><div class="chips">${d.moreTypes.map((x) => L`<span class="chip"><span>${esc(x)}</span><button class="x" data-untype="${esc(x)}" aria-label="Remove category ${esc(x)}">×</button></span>`).join('')}<input class="type-add" list="dl-type" placeholder="Add category…" maxlength="120" aria-label="Add category"></div></div>
       <div class="place" id="d-place">${this.#place()}</div>
       <div class="two">
         <label class="field"><span>Document date</span><input type="date" data-f="docDate" value="${esc(d.docDate)}"></label>
@@ -249,14 +250,16 @@ export class DocView {
       <h3>Protection</h3>
       <label class="field"><span>Cannot be deleted before</span><input type="date" data-f="protectedUntil" min="${today()}" value="${esc(d.protectedUntil)}"></label>`;
     for (const el of $$('[data-f]', body)) el.onchange = () => this.#field(el);
-    $('.tag-add', body).onchange = async (e) => {
-      const tag = e.target.value.trim();
-      if (!tag) return;
-      await this.save({ addTags: [tag] });
-      await this.app.refreshNames();
-      this.setTab('details');
-      $('.tag-add', view)?.focus();
-    };
+    for (const [sel, key] of [['.tag-add', 'addTags'], ['.type-add', 'addTypes']]) {
+      $(sel, body).onchange = async (e) => {
+        const name = e.target.value.trim();
+        if (!name) return;
+        await this.save({ [key]: [name] });
+        await this.app.refreshNames();
+        this.setTab('details');
+        $(sel, view)?.focus();
+      };
+    }
     body.onclick = (e) => this.#detailClick(e);
     call('docs:similar', d.id).then((l) => {
       const box = $('#similar');
@@ -287,7 +290,9 @@ export class DocView {
     if (k === 'currency' && this.doc.amount == null) return undefined;
     if (k === 'protectedUntil' && val && !(await confirmBox('Protect this document?', t('It cannot be deleted before {day}. The date can be moved later, but not earlier.', { day: formatDay(val) }), 'Protect', false))) return void (el.value = this.doc.protectedUntil || '');
     if (k === 'folderId') val = val ? Number(val) : null;
+    const more = this.doc.moreTypes.join();
     await this.save({ [k]: val === '' && k !== 'notes' ? null : val });
+    if (this.doc.moreTypes.join() !== more) this.setTab('details');
     if (k === 'dueDate' || k === 'protectedUntil') this.setTab('details');
     if (k === 'type' || k === 'correspondent') this.app.refreshNames();
     return undefined;
@@ -298,6 +303,10 @@ export class DocView {
     if (!b) return;
     const { doc } = this;
     if (b.dataset.untag !== undefined) await this.save({ removeTags: [b.dataset.untag] });
+    else if (b.dataset.untype !== undefined) {
+      await this.save({ removeTypes: [b.dataset.untype] });
+      this.app.refreshNames();
+    }
     else if (b.dataset.go) return void this.app.openDoc(Number(b.dataset.go));
     else if (b.dataset.unlink) {
       await attempt(() => call('docs:unlink', doc.id, Number(b.dataset.unlink)));

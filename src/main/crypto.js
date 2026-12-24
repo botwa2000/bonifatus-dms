@@ -12,6 +12,7 @@
 // the last one: reordering, truncating, extending or swapping files is detected.
 const crypto = require('crypto');
 const fs = require('fs');
+const { rename } = require('./patient');
 const cfg = require('./config');
 
 const MAGIC = Buffer.from('DBX1');
@@ -142,7 +143,7 @@ async function encryptTo(filesKey, source, dest, { maxBytes = Infinity } = {}) {
     }
     await out.sync();
     await out.close();
-    await fs.promises.rename(tmp, dest);
+    await rename(tmp, dest);
   } catch (e) {
     await out.close().catch(() => {});
     await fs.promises.rm(tmp, { force: true }).catch(() => {});
