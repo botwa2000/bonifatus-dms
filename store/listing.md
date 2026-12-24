@@ -58,6 +58,9 @@ Leave empty for the first submission (Partner Center asks for that).
 - A document can be in several categories, for example Invoice, Tax and Real estate, and is found under each of them
 - Filter by documents that are in all chosen categories
 - Further categories are suggested, and rules can add them
+- The document list has column titles and shows each document's folder
+- Fingerprint, password or no protection: vaults from older versions can choose too
+- Changed: BoniDMS can now be seen in screenshots, screen sharing and Windows Recall. To hide it, use Settings, Security
 - Saving no longer fails when a virus scanner holds a file for a moment
 
 1.1.2:
