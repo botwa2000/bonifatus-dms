@@ -54,6 +54,9 @@ document management, paperless, document archive, encrypted documents, scan orga
 
 Leave empty for the first submission (Partner Center asks for that).
 
+1.2.1:
+- The privacy policy, help and contact are now at bonitool.com
+
 1.2.0:
 - A document can be in several categories, for example Invoice, Tax and Real estate, and is found under each of them
 - Filter by documents that are in all chosen categories
