@@ -32,5 +32,7 @@ Internal names stay as they were so data and tests keep working: app ID `com.doc
 - Partner Center: the owner uploads the `.msix` and ticks the IARC/age box themselves. Properties → "Windows can include this product's data in automatic backups to OneDrive" stays off. Submit for certification only after the owner's explicit yes.
 - **Pushing a `v*` tag submits to the Store by itself** (`store` job; `MSSTORE_APP_ID` and the four `PARTNER_CENTER_*` secrets are set since 2026-12-21). So tag only after the owner's explicit yes. `store-check.yml` checks access read-only.
 - **Submitting without a tag** (no GitHub release): `gh workflow run build.yml --ref main -f submit_to_store=true`, also only after the owner's explicit yes. Both ways take the texts from `store/listing.md` (`scripts/store-listing.js`; "What's new" needs an entry for the version). Screenshots are not sent: change those in Partner Center.
+- **Upload a package without Partner Center** (the browser tools take only 10 MB): `gh workflow run store-draft.yml --ref main -f step=draft -f build=<run ID of the build>`
+  replaces the open draft with that package and the texts and links of `store/listing.md`. Submits nothing. `-f step=submit` starts certification: only after the owner's explicit yes.
 - Public links (privacy policy, website, support) go to bonitool.com, never to GitHub: the repository becomes private.
   The policy exists twice, `PRIVACY.md` here and `content/privacy/<language>/bonidms.md` in the repository `bonitool`: change both. CI keeps build files for one day only.

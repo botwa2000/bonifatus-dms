@@ -3,6 +3,7 @@
  * Second half of a Store submission (the first is `msstore publish --noCommit`, which leaves a
  * draft with the new package): puts the texts of store/listing.md into that draft, reads it back,
  * and only then hands it to certification. If anything is off, the draft stays a draft.
+ * With --draft it stops before certification; with --submit it only checks the draft and hands it over.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,7 +24,15 @@ function parseListing(markdown, version) {
   };
   const news = need("What's new").split(/^(?=\d+\.\d+\.\d+:$)/m).find((p) => p.startsWith(`${version}:\n`));
   if (!news) throw new Error(`store/listing.md: "What's new" has nothing for ${version}`);
+  const link = (name) => {
+    const url = markdown.match(new RegExp(`\\*\\*${name}:\\*\\* (https://\\S+?)\\.?(?=\\s|$)`))?.[1];
+    if (!url) throw new Error(`store/listing.md: the ${name} link is missing`);
+    return url;
+  };
   const out = {
+    privacyPolicy: link('Privacy policy'),
+    websiteUrl: link('Website'),
+    supportContact: link('Support'),
     description: need('Description'),
     shortDescription: need('Short description'),
     features: need('Features').split('\n').map((l) => l.replace(/^- /, '').trim()).filter(Boolean),
@@ -49,7 +58,7 @@ function applyListing(submission, { notes, ...texts }) {
   return languages;
 }
 
-async function main() {
+async function main(mode) {
   const { TENANT_ID, CLIENT_ID, CLIENT_SECRET, APP_ID } = process.env;
   const { version } = require('../package.json');
   const texts = parseListing(fs.readFileSync(path.join(__dirname, '..', 'store', 'listing.md'), 'utf8'), version);
@@ -73,7 +82,7 @@ async function main() {
   const draft = await call('GET', `/submissions/${id}`);
   if (draft.status !== 'PendingCommit') throw new Error(`the submission is ${draft.status}, not a draft`);
   const languages = applyListing(draft, texts);
-  await call('PUT', `/submissions/${id}`, draft);
+  if (mode !== '--submit') await call('PUT', `/submissions/${id}`, draft);
 
   const saved = await call('GET', `/submissions/${id}`);
   const same = (a, b) => JSON.stringify(a).replace(/\\r\\n/g, '\\n') === JSON.stringify(b);
@@ -83,8 +92,9 @@ async function main() {
   const packages = saved.applicationPackages.filter((p) => p.fileStatus !== 'PendingDelete');
   console.log('Packages:', packages.map((p) => `${p.fileName} (${p.fileStatus})`).join(', '));
   if (packages.length !== 1 || !packages[0].fileName.includes(version)) throw new Error(`expected only the ${version} package`);
-  console.log(`Listing updated: ${languages.join(', ')}; publishes: ${saved.targetPublishMode}; price: ${saved.pricing?.priceId}`);
+  console.log(`Listing checked: ${languages.join(', ')}; publishes: ${saved.targetPublishMode}; price: ${saved.pricing?.priceId}`);
 
+  if (mode === '--draft') return;
   await call('POST', `/submissions/${id}/commit`);
   for (let i = 0; i < 40; i++) {
     const s = await call('GET', `/submissions/${id}/status`);
@@ -97,4 +107,4 @@ async function main() {
 }
 
 module.exports = { parseListing, applyListing };
-if (require.main === module) main().catch((e) => { console.error(`::error::${e.message}`); process.exitCode = 1; });
+if (require.main === module) main(process.argv[2]).catch((e) => { console.error(`::error::${e.message}`); process.exitCode = 1; });
