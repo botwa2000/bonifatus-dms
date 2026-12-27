@@ -2,7 +2,7 @@
 
 BoniDMS keeps the most private papers people have, and it opens files it did not create. This document lists the threats we considered, what BoniDMS does about each one, and what it cannot do. No program is impossible to attack, so the limits at the end matter as much as the table.
 
-Report security problems privately through GitHub's **Report a vulnerability** (Security tab). Please don't open a public issue.
+Report security problems by email to contact@bonifatus.com. Please don't publish them.
 
 ## What you choose
 

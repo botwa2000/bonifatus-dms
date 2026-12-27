@@ -112,6 +112,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          retention-days: 1
           name: test-screenshots
           path: shots/
           if-no-files-found: ignore
@@ -119,6 +120,7 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          retention-days: 1
           name: BoniDMS-Setup
           path: |
             dist/BoniDMS-Setup-*.exe
@@ -129,6 +131,7 @@ jobs:
       - name: Upload Microsoft Store package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          retention-days: 1
           name: BoniDMS-Store
           path: dist/BoniDMS-Store-*.msix
           compression-level: 0

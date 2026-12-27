@@ -2,8 +2,8 @@
 
 Upload `BoniDMS-Store-x.y.z.msix` (artifact **BoniDMS-Store** of the GitHub build, fetched with `scripts/get-store-package.ps1`). It is unsigned on purpose: the Store signs it.
 
-**Store ID:** 9MXB42P6P5V9. **Category:** Productivity. **Privacy policy:** https://github.com/botwa2000/bonifatus-dms/blob/main/PRIVACY.md
-**Website:** https://github.com/botwa2000/bonifatus-dms. **Support:** https://github.com/botwa2000/bonifatus-dms/issues
+**Store ID:** 9MXB42P6P5V9. **Category:** Productivity. **Privacy policy:** https://bonitool.com/privacy/bonidms
+**Website:** https://bonitool.com. **Support:** https://bonitool.com/imprint
 
 ## Short description
 

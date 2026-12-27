@@ -32,4 +32,4 @@ BoniDMS collects no data from anyone, including children.
 
 ## Contact
 
-Questions: open an issue at <https://github.com/botwa2000/bonifatus-dms/issues>, without private details, or report a security problem privately through the Security tab there.
+Questions: write to contact@bonifatus.com. You can also report a security problem there.
