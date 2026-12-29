@@ -889,5 +889,17 @@
  "{sum} in total": "{sum} insgesamt",
  "“{0}” is protected or damaged and cannot be combined.": "„{0}“ ist geschützt oder beschädigt und kann nicht zusammengefügt werden.",
  "“{name}” cannot be turned into a PDF.": "„{name}“ kann nicht in ein PDF umgewandelt werden.",
- "“{name}” was changed in another program. Save it as a new version? The old one is kept.": "„{name}“ wurde in einem anderen Programm geändert. Als neue Version speichern? Die alte bleibt erhalten."
+ "“{name}” was changed in another program. Save it as a new version? The old one is kept.": "„{name}“ wurde in einem anderen Programm geändert. Als neue Version speichern? Die alte bleibt erhalten.",
+ "Activation key": "Aktivierungsschlüssel",
+ "Your key is valid": "Ihr Schlüssel ist gültig",
+ "No key entered": "Kein Schlüssel eingegeben",
+ "Enter key…": "Eingeben…",
+ "BoniDMS is free today, with all features. If you have a key from bonitool.com, enter it here.": "BoniDMS ist heute kostenlos, mit allen Funktionen. Wenn Sie einen Schlüssel von bonitool.com haben, geben Sie ihn hier ein.",
+ "BoniDMS stays free for you for life.": "BoniDMS bleibt für Sie auf Lebenszeit kostenlos.",
+ "Paid version, valid for: {apps}": "Bezahlversion, gültig für: {apps}",
+ "Paste the whole key from the e-mail": "Fügen Sie den ganzen Schlüssel aus der E-Mail ein",
+ "The key is checked on this PC. BoniDMS does not go online for it.": "Der Schlüssel wird auf diesem PC geprüft. BoniDMS geht dafür nicht online.",
+ "Your key is valid. Thank you!": "Ihr Schlüssel ist gültig. Vielen Dank!",
+ "This key is for {apps}, not for BoniDMS.": "Dieser Schlüssel ist für {apps}, nicht für BoniDMS.",
+ "This key is not valid. Copy the whole key from the e-mail: it is one long line.": "Dieser Schlüssel ist nicht gültig. Kopieren Sie den ganzen Schlüssel aus der E-Mail: Er ist eine lange Zeile."
 }

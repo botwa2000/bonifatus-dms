@@ -907,5 +907,17 @@
  "{sum} in total": "усього {sum}",
  "“{0}” is protected or damaged and cannot be combined.": "«{0}» захищено або пошкоджено, об’єднати його не можна.",
  "“{name}” cannot be turned into a PDF.": "«{name}» не можна перетворити на PDF.",
- "“{name}” was changed in another program. Save it as a new version? The old one is kept.": "«{name}» змінено в іншій програмі. Зберегти як нову версію? Стара залишиться."
+ "“{name}” was changed in another program. Save it as a new version? The old one is kept.": "«{name}» змінено в іншій програмі. Зберегти як нову версію? Стара залишиться.",
+ "Activation key": "Ключ активації",
+ "Your key is valid": "Ваш ключ дійсний",
+ "No key entered": "Ключ не введено",
+ "Enter key…": "Ввести…",
+ "BoniDMS is free today, with all features. If you have a key from bonitool.com, enter it here.": "Сьогодні BoniDMS безкоштовний, з усіма функціями. Якщо у вас є ключ із bonitool.com, введіть його тут.",
+ "BoniDMS stays free for you for life.": "BoniDMS лишиться для вас безкоштовним довічно.",
+ "Paid version, valid for: {apps}": "Платна версія, діє для: {apps}",
+ "Paste the whole key from the e-mail": "Вставте ключ із листа повністю",
+ "The key is checked on this PC. BoniDMS does not go online for it.": "Ключ перевіряється на цьому ПК. BoniDMS не виходить для цього в інтернет.",
+ "Your key is valid. Thank you!": "Ваш ключ дійсний. Дякуємо!",
+ "This key is for {apps}, not for BoniDMS.": "Цей ключ для {apps}, а не для BoniDMS.",
+ "This key is not valid. Copy the whole key from the e-mail: it is one long line.": "Цей ключ недійсний. Скопіюйте ключ із листа повністю: це один довгий рядок."
 }

@@ -17,6 +17,7 @@ const i18n = require('./i18n');
 const { targetOf } = require('./naming');
 
 const { v } = sec;
+const keys = require('./keys');
 const { t, tn, say } = i18n;
 
 function registerIpc(ctx) {
@@ -247,6 +248,17 @@ function registerIpc(ctx) {
     return { show, hidden: !!prefs.get('introHidden') };
   }, { open: true });
   handle('intro:hide', (hidden) => prefs.set('introHidden', v.bool(hidden)), { open: true });
+
+  // ---------- activation key ----------
+  handle('key:get', () => keys.check(prefs.get('activationKey')));
+  handle('key:set', (text) => {
+    const key = v.str(text, 1000, { multiline: true });
+    const r = keys.check(key);
+    if (r.status === 'other') throw new VaultError('key', t('This key is for {apps}, not for BoniDMS.', { apps: r.apps.join(', ') }));
+    if (r.status !== 'ok') throw new VaultError('key', 'This key is not valid. Copy the whole key from the e-mail: it is one long line.');
+    prefs.set('activationKey', keys.clean(key));
+    return r;
+  });
 
   // Restoring needs a closed vault; the next window then starts with that screen.
   handle('vault:toRestore', () => {

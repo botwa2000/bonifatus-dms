@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { renameSync } = require('./patient');
+const { clean } = require('./keys');
 
 const VALID = {
   theme: (x) => ['system', 'light', 'dark'].includes(x),
@@ -14,6 +15,8 @@ const VALID = {
   programCheck: (x) => typeof x?.version === 'string' && x.version.length < 30 && ['ok', 'problems'].includes(x.status),
   language: (x) => typeof x === 'string' && /^[a-z]{2}$/.test(x),
   introHidden: (x) => typeof x === 'boolean',
+  // Activation key from bonitool.com; checked again at every use (keys.js), so editing the file gains nothing.
+  activationKey: (x) => clean(x) === x,
   // No protection chosen: the vault key, encrypted by Windows for this Windows account.
   account: (x) => /^[0-9a-f]{32}$/.test(x?.id) && typeof x.key === 'string' && /^[A-Za-z0-9+/=]{40,2000}$/.test(x.key),
   // The vault whose owner has chosen its protection (older versions never asked).

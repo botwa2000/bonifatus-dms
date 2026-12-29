@@ -54,6 +54,10 @@ document management, paperless, document archive, encrypted documents, scan orga
 
 Leave empty for the first submission (Partner Center asks for that).
 
+1.3.0:
+- Settings have a field for your activation key from bonitool.com
+- BoniDMS is still free, with all features and without a key
+
 1.2.1:
 - The privacy policy, help and contact are now at bonitool.com
 

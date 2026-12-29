@@ -319,6 +319,7 @@ try {
   await page.click('#dlg button[type=submit]');
   await check('Windows Hello can be turned on in Settings', () => until(async () => (await call('hello:state')).on));
   await check('Settings show Windows Hello as on', () => until(async () => (await page.getAttribute('[data-do=hello]', 'aria-checked')) === 'true'));
+  await check('a wrong activation key is refused and not kept', async () => !(await raw('key:set', 'BONIDMS-ABC')).ok && (await call('key:get')).status === 'none');
   await page.keyboard.press('Control+l');
   // With BoniDMS in front, the unlock screen asks Windows Hello at once; otherwise its button does.
   await page.waitForFunction(() => document.querySelector('#g-hello') || !document.querySelector('#app')?.hidden);

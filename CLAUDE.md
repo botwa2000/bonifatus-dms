@@ -36,3 +36,7 @@ Internal names stay as they were so data and tests keep working: app ID `com.doc
   replaces the open draft with that package and the texts of `store/listing.md`; the privacy, website and support links can only be changed in Partner Center → Properties (the API ignores them). Submits nothing. `-f step=submit` starts certification: only after the owner's explicit yes.
 - Public links (privacy policy, website, support) go to bonitool.com, never to GitHub: the repository becomes private.
   The policy exists twice, `PRIVACY.md` here and `content/privacy/<language>/bonidms.md` in the repository `bonitool`: change both. CI keeps build files for one day only.
+
+## Activation keys
+
+`src/main/keys.js` checks keys from bonitool.com offline; `keys.json` holds the public half of the signing key. `keys.js` and `test/unit/keys.test.js` are the same in BoniDMS, BoniGallery and BoniPDF: keep the copies the same. The site makes the keys (`src/keys.js` in the repository `bonitool`). Nothing is locked without a key: the app is free today.

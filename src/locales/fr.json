@@ -889,5 +889,17 @@
  "{sum} in total": "{sum} au total",
  "“{0}” is protected or damaged and cannot be combined.": "« {0} » est protégé ou endommagé et ne peut pas être combiné.",
  "“{name}” cannot be turned into a PDF.": "« {name} » ne peut pas être converti en PDF.",
- "“{name}” was changed in another program. Save it as a new version? The old one is kept.": "« {name} » a été modifié dans un autre programme. L’enregistrer comme nouvelle version ? L’ancienne est conservée."
+ "“{name}” was changed in another program. Save it as a new version? The old one is kept.": "« {name} » a été modifié dans un autre programme. L’enregistrer comme nouvelle version ? L’ancienne est conservée.",
+ "Activation key": "Clé d’activation",
+ "Your key is valid": "Votre clé est valable",
+ "No key entered": "Aucune clé saisie",
+ "Enter key…": "Saisir…",
+ "BoniDMS is free today, with all features. If you have a key from bonitool.com, enter it here.": "BoniDMS est gratuit aujourd’hui, avec toutes les fonctions. Si vous avez une clé de bonitool.com, saisissez-la ici.",
+ "BoniDMS stays free for you for life.": "BoniDMS reste gratuit pour vous à vie.",
+ "Paid version, valid for: {apps}": "Version payante, valable pour : {apps}",
+ "Paste the whole key from the e-mail": "Collez la clé entière de l’e-mail",
+ "The key is checked on this PC. BoniDMS does not go online for it.": "La clé est vérifiée sur ce PC. BoniDMS ne va pas en ligne pour cela.",
+ "Your key is valid. Thank you!": "Votre clé est valable. Merci !",
+ "This key is for {apps}, not for BoniDMS.": "Cette clé est pour {apps}, pas pour BoniDMS.",
+ "This key is not valid. Copy the whole key from the e-mail: it is one long line.": "Cette clé n’est pas valable. Copiez la clé entière de l’e-mail : c’est une seule longue ligne."
 }
