@@ -42,7 +42,7 @@
     "electron-builder": "26.18.0",
     "pdfjs-dist": "6.5.438",
     "playwright": "1.65.2",
-    "postal-mime": "4.2.1",
+    "postal-mime": "4.2.2",
     "tesseract.js": "7.0.0",
     "utif2": "4.1.0"
   },
