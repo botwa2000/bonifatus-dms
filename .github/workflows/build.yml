@@ -68,6 +68,8 @@ jobs:
       - name: Security tests (hostile files, scripts, requests, network, plain text on disk)
         timeout-minutes: 12
         run: node test/security-e2e.mjs
+      - name: Limits of the free version in the real app
+        run: node test/plus-e2e.mjs
 
       - name: Folder, protection and language tests
         timeout-minutes: 12

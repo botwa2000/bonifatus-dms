@@ -1,0 +1,6 @@
+{
+  "on": false,
+  "scheme": "bonidms",
+  "url": "https://bonitool.com/pricing",
+  "free": { "documents": 200 }
+}

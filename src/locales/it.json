@@ -901,5 +901,18 @@
  "The key is checked on this PC. BoniDMS does not go online for it.": "La chiave viene controllata su questo PC. BoniDMS non va online per farlo.",
  "Your key is valid. Thank you!": "La tua chiave è valida. Grazie!",
  "This key is for {apps}, not for BoniDMS.": "Questa chiave è per {apps}, non per BoniDMS.",
- "This key is not valid. Copy the whole key from the e-mail: it is one long line.": "Questa chiave non è valida. Copia la chiave intera dall’e-mail: è un’unica riga lunga."
+ "This key is not valid. Copy the whole key from the e-mail: it is one long line.": "Questa chiave non è valida. Copia la chiave intera dall’e-mail: è un’unica riga lunga.",
+ "Your free documents are used up": "I documenti gratuiti sono esauriti",
+ "See BoniDMS Plus": "Scopri BoniDMS Plus",
+ "Not now": "Non ora",
+ "Not added: {n}. The files are still where they were.": "Non aggiunti: {n}. I file sono ancora dov’erano.",
+ "The free version takes {max} documents. Everything in BoniDMS stays yours: opening, searching, exporting and backups always work. With BoniDMS Plus there is no limit. Paid once, no subscription.": "La versione gratuita accetta {max} documenti. Tutto ciò che è in BoniDMS resta tuo: aprire, cercare, esportare e fare backup funzionano sempre. Con BoniDMS Plus non c’è limite. Un solo pagamento, nessun abbonamento.",
+ "If you already have a key, enter it in Settings.": "Se hai già una chiave, inseriscila nelle impostazioni.",
+ "The key in this link is not valid. Copy the whole key from the e-mail into Settings.": "La chiave in questo link non è valida. Copia l’intera chiave dall’e-mail nelle impostazioni.",
+ "Your key is active. BoniDMS stays free for you for life.": "La tua chiave è attiva. BoniDMS resta gratuito per te per sempre.",
+ "Your key is active. Thank you!": "La tua chiave è attiva. Grazie!",
+ "New files are waiting in your watched folders: {n}. The free version is full; the files stay where they are.": "Nuovi file in attesa nelle cartelle monitorate: {n}. La versione gratuita è piena; i file restano dove sono.",
+ "No limit on documents. Paid once, no subscription.": "Documenti senza limite. Un solo pagamento, nessun abbonamento.",
+ "Free version: {n} of {max} documents used. What you have stored always stays accessible.": "Versione gratuita: {n} documenti su {max} usati. Ciò che hai salvato resta sempre accessibile.",
+ "BoniDMS Plus": "BoniDMS Plus"
 }

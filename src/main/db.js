@@ -356,6 +356,14 @@ class Store {
     return names;
   }
 
+  /** The newest document's number, and how many documents came after it (without the trash). */
+  lastDocId() {
+    return this.q('SELECT ifnull(max(id), 0) AS n FROM docs').get().n;
+  }
+  addedAfter(id) {
+    return this.q('SELECT count(*) AS n FROM docs WHERE id > ? AND deleted_at IS NULL').get(id).n;
+  }
+
   // ---------- documents ----------
   addDoc({ title, name, ext, blob, size, sha256, source = null, folderId = null, tags = [], linkTo = null }) {
     return this.tx(() => {

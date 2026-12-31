@@ -901,5 +901,18 @@
  "The key is checked on this PC. BoniDMS does not go online for it.": "Der Schlüssel wird auf diesem PC geprüft. BoniDMS geht dafür nicht online.",
  "Your key is valid. Thank you!": "Ihr Schlüssel ist gültig. Vielen Dank!",
  "This key is for {apps}, not for BoniDMS.": "Dieser Schlüssel ist für {apps}, nicht für BoniDMS.",
- "This key is not valid. Copy the whole key from the e-mail: it is one long line.": "Dieser Schlüssel ist nicht gültig. Kopieren Sie den ganzen Schlüssel aus der E-Mail: Er ist eine lange Zeile."
+ "This key is not valid. Copy the whole key from the e-mail: it is one long line.": "Dieser Schlüssel ist nicht gültig. Kopieren Sie den ganzen Schlüssel aus der E-Mail: Er ist eine lange Zeile.",
+ "Your free documents are used up": "Ihre kostenlosen Dokumente sind aufgebraucht",
+ "See BoniDMS Plus": "BoniDMS Plus ansehen",
+ "Not now": "Jetzt nicht",
+ "Not added: {n}. The files are still where they were.": "Nicht hinzugefügt: {n}. Die Dateien sind noch da, wo sie waren.",
+ "The free version takes {max} documents. Everything in BoniDMS stays yours: opening, searching, exporting and backups always work. With BoniDMS Plus there is no limit. Paid once, no subscription.": "Die kostenlose Version nimmt {max} Dokumente auf. Alles in BoniDMS bleibt Ihres: Öffnen, Suchen, Exportieren und Sichern gehen immer. Mit BoniDMS Plus gibt es keine Grenze. Einmal zahlen, kein Abo.",
+ "If you already have a key, enter it in Settings.": "Wenn Sie schon einen Schlüssel haben, tragen Sie ihn in den Einstellungen ein.",
+ "The key in this link is not valid. Copy the whole key from the e-mail into Settings.": "Der Schlüssel in diesem Link ist ungültig. Kopieren Sie den ganzen Schlüssel aus der E-Mail in die Einstellungen.",
+ "Your key is active. BoniDMS stays free for you for life.": "Ihr Schlüssel ist aktiv. BoniDMS bleibt für Sie dauerhaft kostenlos.",
+ "Your key is active. Thank you!": "Ihr Schlüssel ist aktiv. Vielen Dank!",
+ "New files are waiting in your watched folders: {n}. The free version is full; the files stay where they are.": "In Ihren überwachten Ordnern warten neue Dateien: {n}. Die kostenlose Version ist voll; die Dateien bleiben, wo sie sind.",
+ "No limit on documents. Paid once, no subscription.": "Dokumente ohne Grenze. Einmal zahlen, kein Abo.",
+ "Free version: {n} of {max} documents used. What you have stored always stays accessible.": "Kostenlose Version: {n} von {max} Dokumenten genutzt. Was Sie gespeichert haben, bleibt immer zugänglich.",
+ "BoniDMS Plus": "BoniDMS Plus"
 }

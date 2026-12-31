@@ -919,5 +919,18 @@
  "The key is checked on this PC. BoniDMS does not go online for it.": "Ключ проверяется на этом ПК. BoniDMS не выходит для этого в интернет.",
  "Your key is valid. Thank you!": "Ваш ключ действителен. Спасибо!",
  "This key is for {apps}, not for BoniDMS.": "Этот ключ для {apps}, а не для BoniDMS.",
- "This key is not valid. Copy the whole key from the e-mail: it is one long line.": "Этот ключ недействителен. Скопируйте ключ из письма целиком: это одна длинная строка."
+ "This key is not valid. Copy the whole key from the e-mail: it is one long line.": "Этот ключ недействителен. Скопируйте ключ из письма целиком: это одна длинная строка.",
+ "Your free documents are used up": "Бесплатные документы закончились",
+ "See BoniDMS Plus": "Подробнее о BoniDMS Plus",
+ "Not now": "Не сейчас",
+ "Not added: {n}. The files are still where they were.": "Не добавлено: {n}. Файлы остались на своих местах.",
+ "The free version takes {max} documents. Everything in BoniDMS stays yours: opening, searching, exporting and backups always work. With BoniDMS Plus there is no limit. Paid once, no subscription.": "Бесплатная версия вмещает документов: {max}. Всё, что есть в BoniDMS, остаётся вашим: открытие, поиск, экспорт и резервные копии работают всегда. В BoniDMS Plus ограничений нет. Один платёж, без подписки.",
+ "If you already have a key, enter it in Settings.": "Если у вас уже есть ключ, введите его в настройках.",
+ "The key in this link is not valid. Copy the whole key from the e-mail into Settings.": "Ключ в этой ссылке недействителен. Скопируйте весь ключ из письма в настройки.",
+ "Your key is active. BoniDMS stays free for you for life.": "Ваш ключ активен. BoniDMS останется для вас бесплатным навсегда.",
+ "Your key is active. Thank you!": "Ваш ключ активен. Спасибо!",
+ "New files are waiting in your watched folders: {n}. The free version is full; the files stay where they are.": "Новые файлы ждут в отслеживаемых папках: {n}. Бесплатная версия заполнена; файлы остаются на своих местах.",
+ "No limit on documents. Paid once, no subscription.": "Документы без ограничений. Один платёж, без подписки.",
+ "Free version: {n} of {max} documents used. What you have stored always stays accessible.": "Бесплатная версия: использовано документов {n} из {max}. Всё сохранённое всегда остаётся доступным.",
+ "BoniDMS Plus": "BoniDMS Plus"
 }

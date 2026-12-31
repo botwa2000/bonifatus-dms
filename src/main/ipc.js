@@ -18,6 +18,7 @@ const { targetOf } = require('./naming');
 
 const { v } = sec;
 const keys = require('./keys');
+const plus = require('./plus');
 const { t, tn, say } = i18n;
 
 function registerIpc(ctx) {
@@ -253,12 +254,18 @@ function registerIpc(ctx) {
   handle('key:get', () => keys.check(prefs.get('activationKey')));
   handle('key:set', (text) => {
     const key = v.str(text, 1000, { multiline: true });
-    const r = keys.check(key);
+    const r = ctx.saveKey(key);
     if (r.status === 'other') throw new VaultError('key', t('This key is for {apps}, not for BoniDMS.', { apps: r.apps.join(', ') }));
     if (r.status !== 'ok') throw new VaultError('key', 'This key is not valid. Copy the whole key from the e-mail: it is one long line.');
-    prefs.set('activationKey', keys.clean(key));
     return r;
   });
+  handle('key:linked', () => {
+    const r = ctx.linkedKey || null;
+    ctx.linkedKey = null;
+    return r;
+  }, { open: true });
+  handle('plus:get', () => ctx.plusState());
+  handle('plus:site', () => void shell.openExternal(plus.url));
 
   // Restoring needs a closed vault; the next window then starts with that screen.
   handle('vault:toRestore', () => {

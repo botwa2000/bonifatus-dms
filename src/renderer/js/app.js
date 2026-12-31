@@ -374,9 +374,30 @@ const selActions = {
 
 // ---------- adding documents ----------
 const folderNow = () => (app.route === 'all' && !view.isOpen ? app.filter.folderId || null : null);
+/** The free version is full. Nothing happened to the files that were not added. */
+async function full({ left, added = [] }) {
+  const p = await call('plus:get');
+  const ok = await dialog({
+    title: 'Your free documents are used up', ok: 'See BoniDMS Plus', cancel: 'Not now',
+    body: L`${added.length ? L`<p>${esc(t('Added: {n}', { n: num(added.length) }))}</p>` : ''}<p>${esc(t('Not added: {n}. The files are still where they were.', { n: num(left) }))}</p>
+      <p class="muted">${esc(t('The free version takes {max} documents. Everything in BoniDMS stays yours: opening, searching, exporting and backups always work. With BoniDMS Plus there is no limit. Paid once, no subscription.', { max: num(p.free.documents) }))}</p>
+      <p class="muted">If you already have a key, enter it in Settings.</p>`,
+  });
+  if (ok) call('plus:site');
+}
+/** After the button in the e-mail: says what came of the key. */
+async function linkedKey() {
+  const r = await call('key:linked');
+  if (!r) return;
+  if (r.status === 'other') toast(t('This key is for {apps}, not for BoniDMS.', { apps: r.apps.join(', ') }), { long: true });
+  else if (r.status !== 'ok') toast('The key in this link is not valid. Copy the whole key from the e-mail into Settings.', { long: true });
+  else toast(r.kind === 'free' ? 'Your key is active. BoniDMS stays free for you for life.' : 'Your key is active. Thank you!', { long: true });
+  if (ready && app.route === 'settings') app.go('settings');
+}
 async function report(promise) {
   const r = await attempt(() => promise);
   if (!r) return;
+  if (r.left) return void full(r);
   if (r.id) return void toast('Added');
   if (r.duplicate) return void toast(t('Already stored as “{name}”.', { name: r.duplicate.title }), { long: true });
   const parts = [['Added: {n}', r.added], ['Already there: {n}', r.duplicates], ['Skipped: {n}', r.skipped]].filter(([, l]) => l.length).map(([s, l]) => t(s, { n: num(l.length) }));
@@ -592,6 +613,7 @@ function wire() {
   setupDrop();
 
   on('changed', reload);
+  on('full', (n) => toast(t('New files are waiting in your watched folders: {n}. The free version is full; the files stay where they are.', { n: num(n) }), { action: 'Details', run: () => app.go('settings') }));
   on('progress', (p) => work(p && { title: 'Reading documents…', count: p.left > 1 ? t('{n} left', { n: num(p.left) }) : '', sub: p.title, part: p.pages ? p.page / p.pages : null }));
   on('import', (p) => work(p.done < p.total ? { title: 'Adding documents…', count: `${num(p.done)} / ${num(p.total)}`, sub: '', part: p.done / p.total } : null));
   on('backup', (p) => work(p && { title: 'Working on your documents…', count: `${num(p.done)} / ${num(p.total)}`, sub: 'Please keep BoniDMS open', part: p.total ? p.done / p.total : null }));
@@ -683,4 +705,8 @@ async function opened() {
 translatePage(document.body);
 $('#brand-mark').innerHTML = icon('logo', 20);
 fillIcons();
-openGate(() => attempt(opened));
+on('key', () => attempt(linkedKey));
+openGate(() => attempt(async () => {
+  await opened();
+  await linkedKey();
+}));

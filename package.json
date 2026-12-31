@@ -54,6 +54,12 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "protocols": {
+      "name": "BoniDMS",
+      "schemes": [
+        "bonidms"
+      ]
+    },
     "files": [
       "src/**/*",
       "build/icon.png",

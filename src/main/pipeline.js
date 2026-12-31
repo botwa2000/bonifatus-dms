@@ -59,10 +59,11 @@ function vote(docs, pick) {
 }
 
 class Pipeline extends EventEmitter {
-  /** @param discard moves a file to the Recycle Bin (used when documents are moved instead of copied) */
-  constructor({ vault, processor, settings, log, discard = null }) {
+  /** @param room how many more documents the free version takes (see plus.js)
+   *  @param discard moves a file to the Recycle Bin (used when documents are moved instead of copied) */
+  constructor({ vault, processor, settings, log, discard = null, room = () => Infinity }) {
     super();
-    Object.assign(this, { vault, processor, settings, log, discard });
+    Object.assign(this, { vault, processor, settings, log, discard, room });
     this.running = false;
     this.failures = new Map();
     this.progress = null;
@@ -92,13 +93,17 @@ class Pipeline extends EventEmitter {
 
   /**
    * Imports files and folders.
-   * @returns {Promise<{added:number[], duplicates:object[], skipped:object[]}>}
+   * @returns {Promise<{added:number[], duplicates:object[], skipped:object[], left:number}>} left: not added because the free version is full
    */
   async importPaths(paths, { folderId = null, keepFolders = false, source = 'import' } = {}) {
     const { files, skipped } = await this.#collect(paths);
-    const res = { added: [], duplicates: [], skipped };
+    const res = { added: [], duplicates: [], skipped, left: 0 };
     for (const [i, { file, rel }] of files.entries()) {
       if (!this.vault.unlocked) throw new Error('BoniDMS was locked during the import.');
+      if (this.room() < 1) {
+        res.left = files.length - i;
+        break;
+      }
       this.emit('import', { done: i, total: files.length });
       let target = folderId;
       if (keepFolders) for (const name of rel) target = this.vault.store.addFolder(sec.safeFileName(name, 80), target);
@@ -170,6 +175,8 @@ class Pipeline extends EventEmitter {
   }
 
   async importBytes(name, bytes, opts) {
+    // Combining documents that are already here is never refused.
+    if (opts.source !== 'combined' && this.room() < 1) return { left: 1 };
     const r = await this.importOne(name, bytes, opts);
     this.emit('changed');
     this.pump();

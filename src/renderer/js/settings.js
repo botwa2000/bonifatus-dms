@@ -13,7 +13,7 @@ const btn = (action, label, ic) => L`<button class="btn-outline" data-do="${acti
 const card = (title, ic, body) => L`<section class="info-card" style="gap:2px"><h2>${icon(ic, 18)}${esc(t(title))}</h2>${body}</section>`;
 
 export async function settings(app) {
-  const [s, watched, st, hello, state, place, key] = await Promise.all([call('settings:get'), call('watch:list'), call('stats'), call('hello:state'), call('vault:state'), call('storage:get'), call('key:get')]);
+  const [s, watched, st, hello, state, place, key, plus] = await Promise.all([call('settings:get'), call('watch:list'), call('stats'), call('hello:state'), call('vault:state'), call('storage:get'), call('key:get'), call('plus:get')]);
   app.config = { ...app.config, ...s, protection: state.protection };
   app.showLock();
   const mode = state.protection;
@@ -64,7 +64,7 @@ export async function settings(app) {
       ${row('Language', '', L`<select id="ui-lang" aria-label="${esc(t('Language'))}">${languages.map((l) => `<option value="${l.id}" ${l.id === lang ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select>`)}
       ${sel('theme', s, 'Theme', '', [['system', 'Same as Windows'], ['light', 'Light'], ['dark', 'Dark']])}
       ${row('File names when exporting', [t('Possible parts:'), ...PARTS].join(' '), L`<input type="text" data-text="exportPattern" value="${esc(s.exportPattern)}" maxlength="120" style="width:280px" aria-label="${esc(t('File names when exporting'))}">`)}`)}
-    ${card('Activation key', 'key', row(key.status === 'ok' ? 'Your key is valid' : 'No key entered', keyText(key), btn('key', key.status === 'ok' ? 'Change…' : 'Enter key…', 'key')))}
+    ${card('Activation key', 'key', row(key.status === 'ok' ? 'Your key is valid' : 'No key entered', keyText(key, plus), btn('key', key.status === 'ok' ? 'Change…' : 'Enter key…', 'key')) + (plus.full ? '' : row('BoniDMS Plus', plus.waiting ? t('New files are waiting in your watched folders: {n}. The free version is full; the files stay where they are.', { n: num(plus.waiting) }) : 'No limit on documents. Paid once, no subscription.', btn('plus', 'See BoniDMS Plus', 'open'))))}
     <div class="note">${icon('lock', 18)}<span>BoniDMS works without internet. It has no account, no cloud and no telemetry. Your vault: ${esc(app.config.dir)}</span></div>
     <div class="note"><span>BoniDMS ${esc(app.config.version)} by Bonifatus.</span><button class="btn-outline btn-sm" data-open-text="PRIVACY.txt">Privacy</button><button class="btn-outline btn-sm" data-open-text="THIRD-PARTY-NOTICES.txt">Licences</button></div>`;
   fillIcons(page);
@@ -121,12 +121,14 @@ const hasPassword = (app) => app.config.protection === 'password';
 const currentPassword = () => L`<label class="field"><span>Current password</span><input type="password" autocomplete="current-password"></label>`;
 const backupDone = (r) => toast(r.missing ? t('Backup complete, but files are missing from their folder: {n}', { n: num(r.missing) }) : t('Backup complete: {n}', { n: plural(r.files, 'file') }), { long: !!r.missing });
 
-const keyText = (k) => {
+const keyText = (k, plus) => {
+  if (k.status !== 'ok' && !plus.full) return t('Free version: {n} of {max} documents used. What you have stored always stays accessible.', { n: num(Math.min(plus.used, plus.free.documents)), max: num(plus.free.documents) });
   if (k.status !== 'ok') return t('BoniDMS is free today, with all features. If you have a key from bonitool.com, enter it here.');
   return k.kind === 'free' ? t('BoniDMS stays free for you for life.') : t('Paid version, valid for: {apps}', { apps: k.apps.join(', ') });
 };
 
 const actions = {
+  plus: () => call('plus:site'),
   async key(app, again) {
     const ok = await dialog({
       title: 'Activation key',

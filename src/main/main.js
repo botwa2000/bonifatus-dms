@@ -13,6 +13,8 @@ const { Exporter } = require('./exporter');
 const { Backup } = require('./backup');
 const { Organizer } = require('./organizer');
 const i18n = require('./i18n');
+const plus = require('./plus');
+const keys = require('./keys');
 const { Prefs } = require('./prefs');
 const { registerIpc } = require('./ipc');
 
@@ -35,10 +37,11 @@ module.exports = ctx; // for the end-to-end tests of unpackaged builds
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_e, argv) => {
     if (!ctx.win) return;
     if (ctx.win.isMinimized()) ctx.win.restore();
     ctx.win.focus();
+    if (ctx.takeLinkedKey(argv)) ctx.send('key');
   });
   app.whenReady().then(start);
 }
@@ -84,16 +87,39 @@ function start() {
   const { log } = ctx;
   const worker = new Processor({ name: 'reader', session: proc, log });
   const viewer = new Processor({ name: 'viewer', session: proc, log });
-  const pipeline = new Pipeline({ vault, processor: worker, settings, log, discard: (file) => shell.trashItem(file) });
+  /** Free or Plus: documents that were there before the limit existed don't count. */
+  const plusState = () => {
+    const p = plus.state(prefs.get('activationKey'));
+    const used = vault.unlocked ? vault.store.addedAfter(vault.store.getSetting('plusAfter', 0)) : 0;
+    return { ...p, used, waiting: p.full ? 0 : watcher.waiting };
+  };
+  const room = () => {
+    const p = plus.state(prefs.get('activationKey'));
+    return p.full ? Infinity : p.free.documents - vault.store.addedAfter(vault.store.getSetting('plusAfter', 0));
+  };
+  /** Checks a key and keeps it when it is right; a wrong one leaves the stored one alone. */
+  const saveKey = (text) => {
+    const r = keys.check(text);
+    if (r.status === 'ok') prefs.set('activationKey', keys.clean(text));
+    return r;
+  };
+  /** The button in the e-mail opens BoniDMS with the key. */
+  const takeLinkedKey = (argv) => {
+    const key = plus.keyInLink(argv);
+    if (key) ctx.linkedKey = saveKey(key);
+    return !!key;
+  };
+  const pipeline = new Pipeline({ vault, processor: worker, settings, log, discard: (file) => shell.trashItem(file), room });
   const organizer = new Organizer({ vault, settings, log });
   const external = new External({ dirOf: () => path.join(vault.dir, cfg.externalTools.openDirName), vault, pipeline, log });
-  const watcher = new Watcher({ vault, pipeline, log });
+  const watcher = new Watcher({ vault, pipeline, log, onFull: (n) => send('full', n) });
   const exporter = new Exporter({ vault, settings });
   const send = (channel, payload) => {
     if (ctx.win && !ctx.win.isDestroyed()) ctx.win.webContents.send(channel, payload);
   };
   const backup = new Backup({ vault, settings, log, organizer, onProgress: (p) => send('backup', p) });
-  Object.assign(ctx, { dataDir, prefs, vault, settings, worker, viewer, pipeline, external, watcher, exporter, backup, organizer, send, ui, applySettings });
+  Object.assign(ctx, { dataDir, prefs, vault, settings, worker, viewer, pipeline, external, watcher, exporter, backup, organizer, send, ui, applySettings, plusState, saveKey, takeLinkedKey });
+  takeLinkedKey(process.argv);
   organizer.busy = () => !!backup.running;
   /** Announces a change: the window reloads its lists, and files move to where they now belong. */
   ctx.changed = () => {
@@ -117,6 +143,7 @@ function start() {
 
   vault.on('unlocked', () => {
     applySettings();
+    if (plus.on && vault.store.getSetting('plusAfter') === null) vault.store.setSetting('plusAfter', vault.store.lastDocId());
     pipeline.failures.clear();
     pipeline.pump();
     watcher.start();
