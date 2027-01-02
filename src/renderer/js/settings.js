@@ -132,7 +132,7 @@ const actions = {
   async key(app, again) {
     const ok = await dialog({
       title: 'Activation key',
-      body: L`<label class="field"><span>Paste the whole key from the e-mail</span><textarea id="key-text" rows="4" maxlength="1000" spellcheck="false" autocomplete="off"></textarea></label><p class="small muted">The key is checked on this PC. BoniDMS does not go online for it.</p>`,
+      body: L`<label class="field"><span>Paste the whole key from the e-mail</span><input id="key-text" maxlength="1000" spellcheck="false" autocomplete="off"></label><p class="small muted">The key is checked on this PC. BoniDMS does not go online for it.</p>`,
       ok: 'Save',
       read: async (d) => {
         await call('key:set', $('#key-text', d).value);
